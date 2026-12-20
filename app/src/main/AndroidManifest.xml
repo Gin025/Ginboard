@@ -21,6 +21,10 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ToolbarActivity"
+            android:exported="false" />
+
         <service
             android:name=".GinIME"
             android:exported="true"

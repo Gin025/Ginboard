@@ -357,6 +357,11 @@ class GinIME : InputMethodService(), KbListener {
                 sendCtrl(KeyEvent.KEYCODE_Z, true)
             }
             "picker" -> getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            "customize" -> {
+                commitComposing()
+                val i = Intent(this, ToolbarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+            }
             "clipdismiss" -> {
                 lastClipTime = 0L
                 updateClipChip()

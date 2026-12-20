@@ -96,6 +96,9 @@ class SettingsActivity : AppCompatActivity() {
 
         val look = section(tr("Kiểu và bố cục", "Style and layout"))
         toggle(look, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
+        link(look, tr("Tùy chỉnh thanh công cụ", "Customize toolbar"), { tr("Chọn nút và sắp xếp thứ tự", "Choose and reorder buttons") }) {
+            startActivity(Intent(this, ToolbarActivity::class.java))
+        }
         toggle(look, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
         choice(
             look, tr("Phong cách", "Style"),

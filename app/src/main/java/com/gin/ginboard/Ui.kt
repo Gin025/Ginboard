@@ -191,6 +191,64 @@ class Theme(
     }
 }
 
+object Toolbar {
+    val ALL = listOf(
+        "emoji", "clip", "edit", "settings", "more", "hide", "undo", "redo",
+        "lang", "theme", "onehand", "resize", "style", "picker"
+    )
+
+    fun defaults(samsung: Boolean) =
+        if (samsung) listOf("emoji", "clip", "edit", "settings", "more", "hide")
+        else listOf("undo", "redo", "clip", "emoji", "hide", "edit", "more", "settings")
+
+    private fun key(samsung: Boolean) = if (samsung) "tb_1" else "tb_2"
+
+    fun get(c: Context, samsung: Boolean): List<String> {
+        val raw = P.s(c, key(samsung), "")
+        if (raw.isEmpty()) return defaults(samsung)
+        return raw.split(",").filter { it in ALL }
+    }
+
+    fun save(c: Context, samsung: Boolean, list: List<String>) =
+        P.put(c, key(samsung), if (list.isEmpty()) "none" else list.joinToString(","))
+
+    fun reset(c: Context, samsung: Boolean) = P.put(c, key(samsung), "")
+
+    fun icon(a: String, samsung: Boolean): Int = when (a) {
+        "emoji" -> Icon.EMOJI
+        "clip" -> Icon.CLIP
+        "edit" -> Icon.EDIT
+        "settings" -> Icon.SETTINGS
+        "more" -> Icon.MORE
+        "hide" -> if (samsung) Icon.HIDE else Icon.KB_HIDE
+        "undo" -> Icon.UNDO
+        "redo" -> Icon.REDO
+        "lang" -> Icon.GLOBE
+        "theme" -> Icon.THEME
+        "onehand" -> Icon.ONEHAND
+        "resize" -> Icon.RESIZE
+        "style" -> Icon.STYLE
+        else -> Icon.KEYBOARD
+    }
+
+    fun name(c: Context, a: String): String = when (a) {
+        "emoji" -> "Emoji"
+        "clip" -> c.tr("Bộ nhớ tạm", "Clipboard")
+        "edit" -> c.tr("Sửa văn bản", "Text editing")
+        "settings" -> c.tr("Cài đặt", "Settings")
+        "more" -> c.tr("Thêm công cụ (…)", "More tools (…)")
+        "hide" -> c.tr("Ẩn bàn phím", "Hide keyboard")
+        "undo" -> c.tr("Hoàn tác", "Undo")
+        "redo" -> c.tr("Làm lại", "Redo")
+        "lang" -> c.tr("Đổi Việt / Anh", "Vietnamese / English")
+        "theme" -> c.tr("Đổi sáng / tối", "Light / dark")
+        "onehand" -> c.tr("Bàn phím một tay", "One-handed")
+        "resize" -> c.tr("Kích cỡ bàn phím", "Keyboard size")
+        "style" -> c.tr("Đổi phong cách 1 / 2", "Switch style 1 / 2")
+        else -> c.tr("Chọn bàn phím khác", "Switch keyboard app")
+    }
+}
+
 object Lang {
     fun en(c: Context): Boolean = when (P.s(c, "uiLang", "auto")) {
         "en" -> true
@@ -248,6 +306,7 @@ object Icon {
     const val TRASH = 25
     const val KEYBOARD = 26
     const val KB_HIDE = 27
+    const val STYLE = 28
 
     private val path = Path()
     private val rect = RectF()
@@ -434,6 +493,12 @@ object Icon {
                 cv.drawLine(cx - h * 0.45f, cy - h * 0.12f, cx + h * 0.45f, cy - h * 0.12f, p)
                 cv.drawLine(cx - h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
                 cv.drawLine(cx + h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
+            }
+            STYLE -> {
+                rect.set(cx - h, cy - h * 0.8f, cx + h * 0.3f, cy + h * 0.3f)
+                cv.drawRoundRect(rect, s * 0.06f, s * 0.06f, p)
+                rect.set(cx - h * 0.3f, cy - h * 0.3f, cx + h, cy + h * 0.8f)
+                cv.drawRoundRect(rect, s * 0.06f, s * 0.06f, p)
             }
             BACK -> {
                 path.moveTo(cx + h * 0.3f, cy - h * 0.7f)

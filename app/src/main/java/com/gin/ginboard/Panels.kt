@@ -377,16 +377,19 @@ class Smartbar(
         fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
             val v = IconView(c, type, iconCol, if (th.samsung) 21f else 19f)
             v.setOnClickListener { onAction(act) }
+            v.setOnLongClickListener {
+                onAction("customize")
+                true
+            }
             parent.addView(v, if (weight) lp(0, MATCH, 1f) else lp(c.dp(48), MATCH))
         }
+        val items = Toolbar.get(c, th.samsung)
         if (th.samsung) {
-            icon(tools, Icon.EMOJI, "emoji", false)
-            icon(tools, Icon.CLIP, "clip", false)
-            icon(tools, Icon.EDIT, "edit", false)
-            icon(tools, Icon.SETTINGS, "settings", false)
-            icon(tools, Icon.MORE, "more", false)
+            val tailHide = items.lastOrNull() == "hide"
+            val main = if (tailHide) items.dropLast(1) else items
+            for (a in main) icon(tools, Toolbar.icon(a, true), a, false)
             tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
-            icon(tools, Icon.HIDE, "hide", false)
+            if (tailHide) icon(tools, Toolbar.icon("hide", true), "hide", false)
         } else {
             val toggle = IconView(c, Icon.BACK, th.text, 14f)
             toggle.background = roundBg(th.key, c.dpf(15))
@@ -395,14 +398,7 @@ class Smartbar(
             val actions = LinearLayout(c)
             actions.orientation = LinearLayout.HORIZONTAL
             actions.gravity = Gravity.CENTER_VERTICAL
-            icon(actions, Icon.UNDO, "undo", true)
-            icon(actions, Icon.REDO, "redo", true)
-            icon(actions, Icon.CLIP, "clip", true)
-            icon(actions, Icon.EMOJI, "emoji", true)
-            icon(actions, Icon.KB_HIDE, "hide", true)
-            icon(actions, Icon.EDIT, "edit", true)
-            icon(actions, Icon.MORE, "more", true)
-            icon(actions, Icon.SETTINGS, "settings", true)
+            for (a in items) icon(actions, Toolbar.icon(a, false), a, true)
             tools.addView(actions, lp(0, MATCH, 1f))
             val chipBox = LinearLayout(c)
             chipBox.gravity = Gravity.CENTER_VERTICAL
