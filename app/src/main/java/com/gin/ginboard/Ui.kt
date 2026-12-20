@@ -21,6 +21,20 @@ import java.util.Locale
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
+@Suppress("DEPRECATION")
+fun android.app.Activity.darkBars(bg: Int) {
+    try {
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.navigationBarDividerColor = bg
+        val d = window.decorView
+        d.systemUiVisibility = d.systemUiVisibility and
+            (View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR).inv()
+    } catch (e: Exception) {
+    }
+}
+
 fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
 fun Context.dpf(v: Number): Float = v.toFloat() * resources.displayMetrics.density
 

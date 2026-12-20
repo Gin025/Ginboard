@@ -37,6 +37,7 @@ class SettingsActivity : AppCompatActivity() {
         sc.addView(body)
         root.addView(sc, lp(MATCH, 0, 1f))
         setContentView(root)
+        darkBars(bg)
         build()
         if (intent.getBooleanExtra("askMic", false) &&
             checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED

@@ -749,7 +749,11 @@ class GinIME : InputMethodService(), KbListener {
             if (clipData.itemCount == 0) return
             val t = clipData.getItemAt(0).coerceToText(this)?.toString() ?: return
             if (t.isBlank()) return
-            if (t != lastClip) {
+            val key = "${desc?.timestamp ?: 0L}:${t.length}:${t.hashCode()}"
+            val prefs = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+            if (prefs.getString("clipSeen", "") == key) return
+            prefs.edit().putString("clipSeen", key).apply()
+            run {
                 lastClip = t
                 lastClipTime = System.currentTimeMillis()
                 ClipStore.add(this, t)
@@ -770,7 +774,8 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun updateClipChip() {
         val age = System.currentTimeMillis() - lastClipTime
-        val recent = lastClip.isNotEmpty() && age < 3 * 60_000
+        if (lastClip.isNotEmpty() && ClipStore.load(this).none { it.text == lastClip }) lastClipTime = 0L
+        val recent = lastClip.isNotEmpty() && lastClipTime > 0L && age < 3 * 60_000
         val show = recent && raw.isEmpty() && panel != "tools" && fieldEmpty()
         bar?.setClip(if (show) lastClip else null)
         clipHandler.removeCallbacks(clipExpire)

@@ -87,6 +87,7 @@ class ToolbarActivity : AppCompatActivity() {
         }
         root.addView(reset, lp(MATCH, WRAP))
         setContentView(root)
+        darkBars(bg)
         render()
     }
 
