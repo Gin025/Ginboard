@@ -130,7 +130,19 @@ object Layouts {
                 rows.add(r3)
                 rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey, null))
             }
-            SYM1 -> {
+            SYM1 -> if (style == "samsung") {
+                rows.add(row("1 2 3 4 5 6 7 8 9 0"))
+                rows.add(row("+ × ÷ = / _ < > [ ]"))
+                rows.add(row("! @ # đ % ^ & * ( )"))
+                val r3 = row("- ' \" : ; , ?")
+                r3.add(0, Key("=\\<", Key.SYM2, 1.5f))
+                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
+                rows.add(r3)
+                rows.add(listOf(
+                    Key("ABC", Key.ABC, 1.5f), k(","), Key("12\n34", Key.NUM, 1f),
+                    Key(" ", Key.SPACE, 4f), k("."), Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
+                ))
+            } else {
                 rows.add(row("1 2 3 4 5 6 7 8 9 0"))
                 rows.add(row("@ # $ % & - + ( ) /"))
                 val r3 = row("* \" ' : ; ! ?")
@@ -139,7 +151,18 @@ object Layouts {
                 rows.add(r3)
                 rows.add(bottom("ABC", Key.ABC, ",", "floris", emojiKey, Key("1234", Key.NUM, 1f)))
             }
-            SYM2 -> {
+            SYM2 -> if (style == "samsung") {
+                rows.add(row("` ~ \\ | { } $ ¢ £ ¥"))
+                rows.add(row("° • ○ ● □ ■ ♤ ♡ ◇ ♧"))
+                val r3 = row("☆ ▪ ¤ 《 》 ¡ ¿")
+                r3.add(0, Key("!#1", Key.SYM, 1.5f))
+                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
+                rows.add(r3)
+                rows.add(listOf(
+                    Key("ABC", Key.ABC, 1.5f), k("<"), Key("12\n34", Key.NUM, 1f),
+                    Key(" ", Key.SPACE, 4f), k(">"), Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
+                ))
+            } else {
                 rows.add(row("~ ` | • √ π ÷ × ¶ ∆"))
                 rows.add(row("£ ¥ € ¢ ^ ° = { } \\"))
                 val r3 = row("_ © ® ™ ✓ [ ]")

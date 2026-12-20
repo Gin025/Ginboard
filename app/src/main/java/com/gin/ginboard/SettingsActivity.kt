@@ -38,6 +38,23 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(sc, lp(MATCH, 0, 1f))
         setContentView(root)
         build()
+        if (intent.getBooleanExtra("askMic", false) &&
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 7) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                toast(tr("Đã cho phép micro. Quay lại và bấm 🎤 trên bàn phím.", "Microphone allowed. Go back and tap 🎤."))
+                finish()
+            } else {
+                toast(tr("Chưa cho phép micro", "Microphone not allowed"))
+            }
+        }
     }
 
     override fun onResume() {
@@ -74,6 +91,11 @@ class SettingsActivity : AppCompatActivity() {
         }
         status(start, tr("2. Chọn Ginboard", "2. Select Ginboard"), tr("Đặt Ginboard làm bàn phím đang dùng", "Make Ginboard the current keyboard"), { current() }) {
             getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        }
+        status(start, tr("3. Micro (tùy chọn)", "3. Microphone (optional)"), tr("Cho phép để dùng nút 🎤 nhập bằng giọng nói", "Allow to use 🎤 voice input"), {
+            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        }) {
+            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
         }
         val test = EditText(this)
         test.hint = tr("Gõ thử ở đây…", "Try typing here…")

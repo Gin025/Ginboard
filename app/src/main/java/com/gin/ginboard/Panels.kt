@@ -361,6 +361,8 @@ class Smartbar(
     private val clipRow = LinearLayout(c)
     private val clipText = c.tv("", 15f, th.text)
     private var composing = false
+    private val listenRow = LinearLayout(c)
+    private val listenText = c.tv("", 15f, th.text)
 
     init {
         setBackgroundColor(th.bar)
@@ -437,6 +439,21 @@ class Smartbar(
         clipRow.visibility = View.GONE
         addView(clipRow, LayoutParams(MATCH, MATCH))
 
+        listenRow.orientation = LinearLayout.HORIZONTAL
+        listenRow.gravity = Gravity.CENTER_VERTICAL
+        val micIc = IconView(c, Icon.MIC, th.select, 20f)
+        listenRow.addView(micIc, lp(c.dp(46), MATCH))
+        listenText.maxLines = 1
+        listenText.ellipsize = TextUtils.TruncateAt.START
+        listenRow.addView(listenText, lp(0, WRAP, 1f))
+        val stop = c.tv(c.tr("Xong", "Done"), 14f, th.select, true)
+        stop.gravity = Gravity.CENTER
+        stop.setPadding(c.dp(14), 0, c.dp(14), 0)
+        stop.setOnClickListener { onAction("micstop") }
+        listenRow.addView(stop, lp(WRAP, MATCH))
+        listenRow.visibility = View.GONE
+        addView(listenRow, LayoutParams(MATCH, MATCH))
+
         sugg.orientation = LinearLayout.HORIZONTAL
         sugg.gravity = Gravity.CENTER_VERTICAL
         addView(sugg, LayoutParams(MATCH, MATCH))
@@ -452,8 +469,21 @@ class Smartbar(
         refreshMode()
     }
 
+    fun showListening(text: String?) {
+        if (text == null) {
+            listenRow.visibility = View.GONE
+            refreshMode()
+            return
+        }
+        listenText.text = text
+        listenRow.visibility = View.VISIBLE
+        tools.visibility = View.GONE
+        clipRow.visibility = View.GONE
+        sugg.visibility = View.GONE
+    }
+
     private fun refreshMode() {
-        if (composing) return
+        if (composing || listenRow.visibility == View.VISIBLE) return
         val hasClip = chipText.isNotEmpty()
         clipRow.visibility = if (hasClip) View.VISIBLE else View.GONE
         tools.visibility = if (hasClip) View.GONE else View.VISIBLE

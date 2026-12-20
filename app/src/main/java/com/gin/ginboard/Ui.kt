@@ -194,12 +194,12 @@ class Theme(
 object Toolbar {
     val ALL = listOf(
         "emoji", "clip", "edit", "settings", "more", "hide", "undo", "redo",
-        "lang", "theme", "onehand", "resize", "style", "picker"
+        "lang", "theme", "onehand", "resize", "style", "picker", "mic"
     )
 
     fun defaults(samsung: Boolean) =
-        if (samsung) listOf("emoji", "clip", "edit", "settings", "more", "hide")
-        else listOf("undo", "redo", "clip", "emoji", "hide", "edit", "more", "settings")
+        if (samsung) listOf("emoji", "clip", "edit", "mic", "settings", "more", "hide")
+        else listOf("undo", "redo", "clip", "emoji", "hide", "edit", "more", "settings", "mic")
 
     private fun key(samsung: Boolean) = if (samsung) "tb_1" else "tb_2"
 
@@ -228,6 +228,7 @@ object Toolbar {
         "onehand" -> Icon.ONEHAND
         "resize" -> Icon.RESIZE
         "style" -> Icon.STYLE
+        "mic" -> Icon.MIC
         else -> Icon.KEYBOARD
     }
 
@@ -245,6 +246,7 @@ object Toolbar {
         "onehand" -> c.tr("Bàn phím một tay", "One-handed")
         "resize" -> c.tr("Kích cỡ bàn phím", "Keyboard size")
         "style" -> c.tr("Đổi phong cách 1 / 2", "Switch style 1 / 2")
+        "mic" -> c.tr("Nhập bằng giọng nói", "Voice input")
         else -> c.tr("Chọn bàn phím khác", "Switch keyboard app")
     }
 }
@@ -307,6 +309,7 @@ object Icon {
     const val KEYBOARD = 26
     const val KB_HIDE = 27
     const val STYLE = 28
+    const val MIC = 29
 
     private val path = Path()
     private val rect = RectF()
@@ -493,6 +496,13 @@ object Icon {
                 cv.drawLine(cx - h * 0.45f, cy - h * 0.12f, cx + h * 0.45f, cy - h * 0.12f, p)
                 cv.drawLine(cx - h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
                 cv.drawLine(cx + h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
+            }
+            MIC -> {
+                rect.set(cx - h * 0.32f, cy - h, cx + h * 0.32f, cy + h * 0.25f)
+                cv.drawRoundRect(rect, h * 0.32f, h * 0.32f, p)
+                rect.set(cx - h * 0.62f, cy - h * 0.45f, cx + h * 0.62f, cy + h * 0.55f)
+                cv.drawArc(rect, 0f, 180f, false, p)
+                cv.drawLine(cx, cy + h * 0.55f, cx, cy + h * 0.9f, p)
             }
             STYLE -> {
                 rect.set(cx - h, cy - h * 0.8f, cx + h * 0.3f, cy + h * 0.3f)

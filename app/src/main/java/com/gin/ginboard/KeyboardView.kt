@@ -194,6 +194,13 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 continue
             }
             val label = display(k)
+            if (label.contains('\n')) {
+                val parts = label.split('\n')
+                val lh = context.dpf(6.5f)
+                drawText(cv, parts[0], cx, cy - lh, 11f * theme.fontScale, fg, false)
+                drawText(cv, parts.getOrElse(1) { "" }, cx, cy + lh, 11f * theme.fontScale, fg, false)
+                continue
+            }
             val big = label.length == 1 || (label.length == 2 && !label[0].isLetterOrDigit())
             val digitRow = label.length == 1 && label[0].isDigit() && k.hint == null
             val size = when {
