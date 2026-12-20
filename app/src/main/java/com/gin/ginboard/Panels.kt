@@ -398,11 +398,8 @@ class Smartbar(
         }
         val items = Toolbar.get(c, th.samsung)
         if (th.samsung) {
-            val tailHide = items.lastOrNull() == "hide"
-            val main = if (tailHide) items.dropLast(1) else items
-            for (a in main) icon(tools, Toolbar.icon(a, true), a, false)
-            tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
-            if (tailHide) icon(tools, Toolbar.icon("hide", true), "hide", false)
+            tools.setPadding(c.dp(4), 0, c.dp(4), 0)
+            for (a in items) icon(tools, Toolbar.icon(a, true), a, true)
         } else {
             val toggle = IconView(c, Icon.BACK, th.text, 14f)
             toggle.background = roundBg(th.key, c.dpf(15))

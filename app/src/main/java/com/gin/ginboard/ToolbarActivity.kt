@@ -111,7 +111,7 @@ class ToolbarActivity : AppCompatActivity() {
         }
         for (a in on) {
             val v = IconView(this, Toolbar.icon(a, samsung), text, 18f)
-            preview.addView(v, if (samsung) lp(dp(42), MATCH) else lp(0, MATCH, 1f))
+            preview.addView(v, lp(0, MATCH, 1f))
         }
         list.removeAllViews()
         val ordered = on + Toolbar.ALL.filter { it !in on }
