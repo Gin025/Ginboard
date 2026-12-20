@@ -98,13 +98,14 @@ class SettingsActivity : AppCompatActivity() {
         toggle(look, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
         toggle(look, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
         choice(
-            look, tr("Chủ đề", "Theme"),
-            arrayOf(
-                tr("Floris tối", "Floris dark"), tr("Floris sáng", "Floris light"), tr("Floris theo máy", "Floris follow system"),
-                tr("Samsung tối", "Samsung dark"), tr("Samsung sáng", "Samsung light"), tr("Samsung theo máy", "Samsung follow system")
-            ),
-            arrayOf("floris_dark", "floris_light", "floris_system", "samsung_dark", "samsung_light", "samsung_system"),
-            "theme", "floris_dark"
+            look, tr("Phong cách", "Style"),
+            arrayOf(tr("Samsung", "Samsung"), tr("FlorisBoard", "FlorisBoard")),
+            arrayOf("samsung", "floris"), "style", P.style(this)
+        )
+        choice(
+            look, tr("Chế độ màu", "Color mode"),
+            arrayOf(tr("Tối", "Dark"), tr("Sáng", "Light"), tr("Theo máy", "Follow system")),
+            arrayOf("dark", "light", "system"), "colorMode", P.colorMode(this)
         )
         val colorNames = if (Lang.en(this)) arrayOf("Green", "Blue", "Purple", "Orange", "Pink", "Teal")
         else arrayOf("Xanh lá", "Xanh dương", "Tím", "Cam", "Hồng", "Xanh ngọc")
@@ -125,24 +126,21 @@ class SettingsActivity : AppCompatActivity() {
 
         val layout = section(tr("Bố cục", "Layout"))
         toggle(layout, tr("Hàng số", "Number row"), null, "numRow", true)
-        choice(
-            layout, tr("Hàng phím dưới cùng", "Bottom row"),
-            arrayOf(tr("Kiểu Samsung:  !#1  !  cách  .  ↵", "Samsung:  !#1  !  space  .  ↵"), tr("Kiểu Floris:  ?123  ,  🌐  😊  cách  .  ↵", "Floris:  ?123  ,  🌐  😊  space  .  ↵")),
-            arrayOf("samsung", "floris"), "bottomStyle", "samsung"
-        )
         toggle(layout, tr("Ký tự phụ trên phím", "Alternative characters"), tr("Ký hiệu nhỏ ở góc phím, nhấn giữ để nhập", "Small symbols on keys, long-press to type"), "hints", true)
-        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với hàng dưới kiểu Floris", "Floris bottom row only"), "emojiKey", true)
+        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với phong cách FlorisBoard", "FlorisBoard style only"), "emojiKey", true)
 
         val keys = section(tr("Trình bày phím", "Key style"))
         choice(
             keys, tr("Bo góc phím", "Key corners"),
-            arrayOf(tr("Vuông", "Square"), tr("Vừa", "Medium"), tr("Tròn", "Round")), arrayOf("s", "m", "l"), "radius", "m"
+            arrayOf(tr("Theo phong cách", "Match style"), tr("Vuông", "Square"), tr("Vừa", "Medium"), tr("Tròn", "Round")),
+            arrayOf("auto", "s", "m", "l"), "radius", "auto"
         )
         choice(
             keys, tr("Khoảng cách giữa các phím", "Key spacing"),
-            arrayOf(tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")), arrayOf("s", "m", "l"), "gap", "m"
+            arrayOf(tr("Theo phong cách", "Match style"), tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")),
+            arrayOf("auto", "s", "m", "l"), "gap", "auto"
         )
-        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ áp dụng cho chủ đề Floris", "Floris themes only"), "shadow", true)
+        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách FlorisBoard", "FlorisBoard style only"), "shadow", true)
 
         val fb = section(tr("Vuốt, chạm và phản hồi", "Swipe, touch and feedback"))
         choice(

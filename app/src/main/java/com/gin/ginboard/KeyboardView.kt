@@ -35,6 +35,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             field = v
             invalidate()
         }
+    var enterIcon = Icon.ENTER
+        set(v) {
+            field = v
+            invalidate()
+        }
     var enterLabel: String? = null
         set(v) {
             field = v
@@ -144,7 +149,8 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             fill.color = when {
                 k === active -> theme.pressed
-                k.code == Key.ENTER -> theme.accent
+                k.code == Key.ENTER && theme.enterColored -> theme.accent
+                k.code == Key.ENTER -> theme.special
                 k.special -> theme.special
                 else -> theme.key
             }
@@ -155,7 +161,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             val cx = r.centerX()
             val cy = r.centerY()
-            val fg = if (k.code == Key.ENTER) (if (theme.border != 0) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()) else theme.text
+            val fg = when {
+                k.code == Key.ENTER && theme.border != 0 -> 0xFF000000.toInt()
+                k.code == Key.ENTER && theme.enterColored -> 0xFFFFFFFF.toInt()
+                else -> theme.text
+            }
             if (k.code == Key.ENTER && enterLabel != null) {
                 drawText(cv, enterLabel!!, cx, cy, 14f, fg, true)
                 continue
@@ -167,10 +177,9 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                         2 -> Icon.CAPS
                         else -> Icon.SHIFT
                     }
-                } else k.icon
+                } else if (k.code == Key.ENTER) enterIcon else k.icon
                 val col = when {
                     k.code == Key.SHIFT && shift == 2 -> theme.caps
-                    k.code == Key.SHIFT && shift == 1 -> theme.accent
                     else -> fg
                 }
                 Icon.draw(cv, type, cx, cy, context.dpf(18), col, iconP)
@@ -425,7 +434,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private fun paintAlts() {
         altCells.forEachIndexed { i, t ->
             if (i == altSel) {
-                t.background = roundBg(theme.accent, radius)
+                t.background = roundBg(theme.select, radius)
                 t.setTextColor(0xFFFFFFFF.toInt())
             } else {
                 t.background = null

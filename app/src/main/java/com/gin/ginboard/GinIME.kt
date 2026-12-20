@@ -237,25 +237,25 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun setPage(p: Int) {
         page = p
-        kb?.rows = Layouts.build(p, P.numRow(this), comma, P.emojiKey(this), P.bottomStyle(this), P.hints(this))
+        kb?.rows = Layouts.build(p, P.numRow(this), comma, P.style(this) == "samsung" || P.emojiKey(this), P.style(this), P.hints(this))
         kb?.shift = if (p == Layouts.LETTERS) shift else 0
     }
 
     private fun refreshLabels() {
         val k = kb ?: return
-        val mode = if (P.typeMode(this) == VietEngine.VNI) "VNI" else "Telex"
-        k.spaceLabel = if (vi) "Tiếng Việt · $mode" else "English"
+        k.spaceLabel = if (th.samsung) (if (vi) "Tiếng Việt" else "English")
+        else (if (vi) "Tiếng Việt (Việt Nam)" else "English (US)")
         bar?.setLang(vi)
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        k.enterLabel = if (noEnter) null else when (action) {
-            EditorInfo.IME_ACTION_GO -> tr("Đi", "Go")
-            EditorInfo.IME_ACTION_SEARCH -> tr("Tìm", "Search")
-            EditorInfo.IME_ACTION_SEND -> tr("Gửi", "Send")
-            EditorInfo.IME_ACTION_NEXT -> tr("Tiếp", "Next")
-            EditorInfo.IME_ACTION_DONE -> tr("Xong", "Done")
-            else -> null
+        k.enterLabel = null
+        k.enterIcon = if (noEnter) Icon.ENTER else when (action) {
+            EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_NEXT -> Icon.NEXT
+            EditorInfo.IME_ACTION_SEARCH -> Icon.SEARCH
+            EditorInfo.IME_ACTION_SEND -> Icon.SEND
+            EditorInfo.IME_ACTION_DONE -> Icon.DONE
+            else -> Icon.ENTER
         }
     }
 
@@ -328,9 +328,11 @@ class GinIME : InputMethodService(), KbListener {
                 resizeBar?.visibility = View.VISIBLE
             }
             "theme" -> {
-                val t = P.s(this, "theme", "floris_dark")
-                val base = t.substringBefore("_")
-                P.put(this, "theme", if (th.dark) base + "_light" else base + "_dark")
+                P.put(this, "colorMode", if (th.dark) "light" else "dark")
+                rebuild()
+            }
+            "style" -> {
+                P.put(this, "style", if (th.samsung) "floris" else "samsung")
                 rebuild()
             }
             "settings" -> {
@@ -339,7 +341,25 @@ class GinIME : InputMethodService(), KbListener {
                 startActivity(i)
             }
             "hide" -> requestHideSelf(0)
+            "undo" -> {
+                commitComposing()
+                sendCtrl(KeyEvent.KEYCODE_Z, false)
+            }
+            "redo" -> {
+                commitComposing()
+                sendCtrl(KeyEvent.KEYCODE_Z, true)
+            }
+            "picker" -> getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
         }
+    }
+
+    private fun sendCtrl(code: Int, shiftOn: Boolean) {
+        val ic = currentInputConnection ?: return
+        var meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON
+        if (shiftOn) meta = meta or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON
+        val t = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
     }
 
     private fun sendKey(code: Int, shiftOn: Boolean = false) {
@@ -544,7 +564,8 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onSpaceLong() {
-        getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        toggleLang()
+        toast(if (vi) "Tiếng Việt" else "English")
     }
 
     override fun feedback(k: Key) {

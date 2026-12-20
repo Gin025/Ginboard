@@ -65,7 +65,21 @@ object P {
     fun vi(c: Context) = b(c, "vi", true)
     fun accent(c: Context) = i(c, "accent", 0).coerceIn(0, ACCENTS.size - 1)
     fun emojiKey(c: Context) = b(c, "emojiKey", true)
-    fun bottomStyle(c: Context) = s(c, "bottomStyle", "samsung")
+    fun style(c: Context): String {
+        val st = s(c, "style", "")
+        if (st.isNotEmpty()) return st
+        return if (s(c, "theme", "samsung").startsWith("floris")) "floris" else "samsung"
+    }
+    fun colorMode(c: Context): String {
+        val m = s(c, "colorMode", "")
+        if (m.isNotEmpty()) return m
+        val t = s(c, "theme", "dark")
+        return when {
+            t.endsWith("light") -> "light"
+            t.endsWith("system") -> "system"
+            else -> "dark"
+        }
+    }
     fun hints(c: Context) = b(c, "hints", true)
     fun heightPct(c: Context) = i(c, "heightPct", 100).coerceIn(70, 150)
     fun oneHand(c: Context) = s(c, "oneHand", "off")
@@ -89,53 +103,85 @@ class Theme(
     val text: Int, val sub: Int, val accent: Int, val bar: Int, val dark: Boolean,
     val popup: Int, val caps: Int, val shadow: Boolean,
     val radius: Float, val gapH: Float, val gapV: Float, val hints: Boolean, val fontScale: Float,
-    val border: Int = 0
+    val border: Int = 0,
+    val samsung: Boolean = false,
+    val enterColored: Boolean = true,
+    val select: Int = accent
 ) {
     companion object {
         fun of(c: Context): Theme {
-            val mode = P.s(c, "theme", "floris_dark")
+            val samsung = P.style(c) == "samsung"
             val sysDark = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
-            val samsung = mode.startsWith("samsung")
-            val dark = when {
-                mode.endsWith("light") -> false
-                mode.endsWith("system") || mode == "system" -> sysDark
-                mode == "light" -> false
+            val dark = when (P.colorMode(c)) {
+                "light" -> false
+                "system" -> sysDark
                 else -> true
             }
             val acc = ACCENTS[P.accent(c)]
-            val radius = c.dpf(when (P.s(c, "radius", "m")) { "s" -> 3; "l" -> 14; else -> 8 })
-            val gap = P.s(c, "gap", "m")
-            val gapH = c.dpf(when (gap) { "s" -> 1.5f; "l" -> 3.5f; else -> 2.5f })
-            val gapV = c.dpf(when (gap) { "s" -> 3.5f; "l" -> 7f; else -> 5f })
-            val shadow = P.b(c, "shadow", true)
+            val radius = c.dpf(
+                when (P.s(c, "radius", "auto")) {
+                    "s" -> 3
+                    "m" -> 8
+                    "l" -> 14
+                    else -> if (samsung) 10 else 8
+                }
+            )
+            val gap = P.s(c, "gap", "auto")
+            val gapH = c.dpf(
+                when (gap) {
+                    "s" -> 1.5f
+                    "m" -> 2.5f
+                    "l" -> 3.5f
+                    else -> if (samsung) 3f else 2.5f
+                }
+            )
+            val gapV = c.dpf(
+                when (gap) {
+                    "s" -> 3.5f
+                    "m" -> 5f
+                    "l" -> 7f
+                    else -> if (samsung) 7f else 5f
+                }
+            )
+            val shadow = !samsung && P.b(c, "shadow", true)
             val hints = P.b(c, "hints", true)
-            val fs = when (P.s(c, "fontSize", "m")) { "s" -> 0.86f; "l" -> 1.14f; else -> 1f }
+            val fs = when (P.s(c, "fontSize", "m")) {
+                "s" -> 0.86f
+                "l" -> 1.14f
+                else -> 1f
+            }
             if (P.b(c, "contrast", false)) {
                 return Theme(
                     0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF333333.toInt(),
                     0xFFFFEB3B.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFEB3B.toInt(), 0xFF000000.toInt(), true,
-                    0xFF222222.toInt(), 0xFFFFEB3B.toInt(), false, radius, gapH, gapV, hints, fs, 0xFFFFFFFF.toInt()
+                    0xFF222222.toInt(), 0xFFFFEB3B.toInt(), false, radius, gapH, gapV, hints, fs, 0xFFFFFFFF.toInt(),
+                    samsung, true, 0xFFFFEB3B.toInt()
                 )
             }
             return if (samsung) {
+                val sel = if (P.i(c, "accent", -1) < 0) 0xFF3E91FF.toInt() else acc
                 if (dark) Theme(
-                    0xFF151517.toInt(), 0xFF3A3A3D.toInt(), 0xFF28282B.toInt(), 0xFF56565A.toInt(),
-                    0xFFF2F2F2.toInt(), 0xFF9A9AA0.toInt(), acc, 0xFF151517.toInt(), true,
-                    0xFF56565A.toInt(), acc, false, radius, gapH, gapV, hints, fs
+                    0xFF161616.toInt(), 0xFF2C2C2C.toInt(), 0xFF2C2C2C.toInt(), 0xFF4A4A4A.toInt(),
+                    0xFFF5F5F5.toInt(), 0xFF8C8C8C.toInt(), sel, 0xFF161616.toInt(), true,
+                    0xFF3A3A3A.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
+                    true, false, sel
                 ) else Theme(
-                    0xFFE6E8EC.toInt(), 0xFFFFFFFF.toInt(), 0xFFC9CDD4.toInt(), 0xFFB5BAC3.toInt(),
-                    0xFF1C1C1E.toInt(), 0xFF6B6F78.toInt(), acc, 0xFFE6E8EC.toInt(), false,
-                    0xFFFFFFFF.toInt(), acc, false, radius, gapH, gapV, hints, fs
+                    0xFFF0F0F0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFD6D6D6.toInt(),
+                    0xFF1A1A1A.toInt(), 0xFF7A7A7A.toInt(), sel, 0xFFF0F0F0.toInt(), false,
+                    0xFFFFFFFF.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
+                    true, false, sel
                 )
             } else {
                 if (dark) Theme(
-                    0xFF212121.toInt(), 0xFF424242.toInt(), 0xFF424242.toInt(), 0xFF616161.toInt(),
-                    0xFFFFFFFF.toInt(), 0xFFA0A0A0.toInt(), acc, 0xFF212121.toInt(), true,
-                    0xFF757575.toInt(), 0xFFF57C00.toInt(), shadow, radius, gapH, gapV, hints, fs
+                    0xFF1E1E1E.toInt(), 0xFF3C3C3C.toInt(), 0xFF3C3C3C.toInt(), 0xFF5C5C5C.toInt(),
+                    0xFFFFFFFF.toInt(), 0xFFA0A0A0.toInt(), acc, 0xFF1E1E1E.toInt(), true,
+                    0xFF757575.toInt(), 0xFFF57C00.toInt(), shadow, radius, gapH, gapV, hints, fs, 0,
+                    false, true, 0xFFBDBDBD.toInt()
                 ) else Theme(
-                    0xFFE0E0E0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFF5F5F5.toInt(),
+                    0xFFE0E0E0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFF0F0F0.toInt(),
                     0xFF000000.toInt(), 0xFF5F5F5F.toInt(), acc, 0xFFE0E0E0.toInt(), false,
-                    0xFFEEEEEE.toInt(), 0xFFFF9800.toInt(), shadow, radius, gapH, gapV, hints, fs
+                    0xFFEEEEEE.toInt(), 0xFFFF9800.toInt(), shadow, radius, gapH, gapV, hints, fs, 0,
+                    false, true, 0xFFBDBDBD.toInt()
                 )
             }
         }
@@ -189,6 +235,13 @@ object Icon {
     const val ONEHAND = 15
     const val RESIZE = 16
     const val THEME = 17
+    const val SEARCH = 18
+    const val SEND = 19
+    const val NEXT = 20
+    const val DONE = 21
+    const val UNDO = 22
+    const val REDO = 23
+    const val BACK = 24
 
     private val path = Path()
     private val rect = RectF()
@@ -316,6 +369,44 @@ object Icon {
                 p.style = Paint.Style.FILL
                 rect.set(cx - h * 0.85f, cy - h * 0.85f, cx + h * 0.85f, cy + h * 0.85f)
                 cv.drawArc(rect, 90f, 180f, true, p)
+            }
+            SEARCH -> {
+                cv.drawCircle(cx - h * 0.15f, cy - h * 0.15f, h * 0.55f, p)
+                cv.drawLine(cx + h * 0.25f, cy + h * 0.25f, cx + h * 0.8f, cy + h * 0.8f, p)
+            }
+            SEND -> {
+                path.moveTo(cx - h * 0.8f, cy - h * 0.7f)
+                path.lineTo(cx + h * 0.85f, cy)
+                path.lineTo(cx - h * 0.8f, cy + h * 0.7f)
+                path.lineTo(cx - h * 0.45f, cy)
+                path.close()
+                cv.drawPath(path, p)
+            }
+            NEXT -> {
+                cv.drawLine(cx - h * 0.8f, cy, cx + h * 0.8f, cy, p)
+                cv.drawLine(cx + h * 0.8f, cy, cx + h * 0.3f, cy - h * 0.5f, p)
+                cv.drawLine(cx + h * 0.8f, cy, cx + h * 0.3f, cy + h * 0.5f, p)
+            }
+            DONE -> {
+                path.moveTo(cx - h * 0.75f, cy)
+                path.lineTo(cx - h * 0.2f, cy + h * 0.55f)
+                path.lineTo(cx + h * 0.8f, cy - h * 0.5f)
+                cv.drawPath(path, p)
+            }
+            UNDO, REDO -> {
+                val dir = if (type == UNDO) 1f else -1f
+                rect.set(cx - h * 0.7f, cy - h * 0.55f, cx + h * 0.7f, cy + h * 0.75f)
+                if (type == UNDO) cv.drawArc(rect, 200f, 250f, false, p) else cv.drawArc(rect, 90f, 250f, false, p)
+                val ax = cx - dir * h * 0.62f
+                val ay = cy - h * 0.2f
+                cv.drawLine(ax, ay, ax - dir * h * 0.05f, ay - h * 0.45f, p)
+                cv.drawLine(ax, ay, ax + dir * h * 0.42f, ay - h * 0.1f, p)
+            }
+            BACK -> {
+                path.moveTo(cx + h * 0.3f, cy - h * 0.7f)
+                path.lineTo(cx - h * 0.4f, cy)
+                path.lineTo(cx + h * 0.3f, cy + h * 0.7f)
+                cv.drawPath(path, p)
             }
             CLOCK -> {
                 cv.drawCircle(cx, cy, h, p)

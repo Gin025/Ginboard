@@ -114,7 +114,6 @@ object Layouts {
         style: String = "samsung", hints: Boolean = true
     ): List<List<Key>> {
         val rows = ArrayList<List<Key>>()
-        val lang = Key("", Key.LANG, 1f, icon = Icon.GLOBE)
         val symLabel = if (style == "samsung") "!#1" else "?123"
         when (page) {
             LETTERS -> {
@@ -129,7 +128,7 @@ object Layouts {
                 r3.add(0, Key("", Key.SHIFT, 1.5f, icon = Icon.SHIFT))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey, lang))
+                rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey, null))
             }
             SYM1 -> {
                 rows.add(row("1 2 3 4 5 6 7 8 9 0"))

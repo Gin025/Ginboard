@@ -167,6 +167,7 @@ class ClipPanel(
     private val onAbc: () -> Unit
 ) : LinearLayout(c) {
     private val list = LinearLayout(c)
+    private var openCard: String? = null
 
     init {
         orientation = VERTICAL
@@ -174,21 +175,18 @@ class ClipPanel(
         val head = LinearLayout(c)
         head.orientation = HORIZONTAL
         head.gravity = Gravity.CENTER_VERTICAL
-        head.setPadding(c.dp(12), 0, c.dp(8), 0)
-        val abc = c.tv("ABC", 14f, th.text, true)
-        abc.gravity = Gravity.CENTER
-        abc.background = roundBg(th.special, c.dpf(8))
-        abc.setOnClickListener { onAbc() }
-        head.addView(abc, lp(c.dp(52), c.dp(32)))
-        head.addView(c.tv(c.tr("  Bộ nhớ tạm", "  Clipboard"), 16f, th.text, true), lp(0, WRAP, 1f))
-        val clear = c.tv(c.tr("Xóa", "Clear"), 14f, th.accent, true)
-        clear.setPadding(c.dp(12), c.dp(8), c.dp(12), c.dp(8))
+        val back = IconView(c, Icon.BACK, th.text, 18f)
+        back.setOnClickListener { onAbc() }
+        head.addView(back, lp(c.dp(44), MATCH))
+        head.addView(c.tv(c.tr("Bộ nhớ tạm", "Clipboard"), 17f, th.text), lp(0, WRAP, 1f))
+        val clear = c.tv(c.tr("Xóa", "Clear"), 14f, th.sub, true)
+        clear.setPadding(c.dp(14), c.dp(8), c.dp(14), c.dp(8))
         clear.setOnClickListener {
             ClipStore.clearUnpinned(context)
             refresh()
         }
         head.addView(clear)
-        addView(head, lp(MATCH, c.dp(46)))
+        addView(head, lp(MATCH, c.dp(44)))
         list.orientation = VERTICAL
         list.setPadding(c.dp(8), 0, c.dp(8), c.dp(8))
         val sc = ScrollView(c)
@@ -197,9 +195,84 @@ class ClipPanel(
         refresh()
     }
 
+    private fun label(t: String) {
+        val v = context.tv(t, 12f, th.sub, true)
+        v.setPadding(context.dp(6), context.dp(10), 0, context.dp(4))
+        list.addView(v)
+    }
+
+    private fun kind(t: String): String? {
+        val s = t.trim()
+        return when {
+            Regex("^(https?://|www\\.)\\S+$").matches(s) -> context.tr("🔗 Đường link", "🔗 URL")
+            Regex("^[\\w.+-]+@[\\w-]+\\.[\\w.]+$").matches(s) -> "✉ Email"
+            Regex("^[+]?[0-9 ().-]{6,}$").matches(s) -> context.tr("☎ Số điện thoại", "☎ Phone")
+            else -> null
+        }
+    }
+
+    private fun grid(items: List<ClipItem>) {
+        var row: LinearLayout? = null
+        items.forEachIndexed { i, item ->
+            if (i % 2 == 0) {
+                val r = LinearLayout(context)
+                r.orientation = HORIZONTAL
+                list.addView(r, lp(MATCH, WRAP))
+                row = r
+            }
+            row?.addView(card(item), lp(0, WRAP, 1f).apply { setMargins(context.dp(3), context.dp(3), context.dp(3), context.dp(3)) })
+        }
+        if (items.size % 2 == 1) row?.addView(View(context), lp(0, 1, 1f))
+    }
+
+    private fun card(item: ClipItem): View {
+        val box = LinearLayout(context)
+        box.orientation = VERTICAL
+        box.background = roundBg(th.key, th.radius + context.dpf(2))
+        box.setPadding(context.dp(12), context.dp(9), context.dp(12), context.dp(9))
+        val k = kind(item.text)
+        if (k != null || item.pin) {
+            val top = context.tv((if (item.pin) "📌 " else "") + (k ?: ""), 11f, th.sub)
+            box.addView(top)
+        }
+        val t = context.tv(item.text, 14f, th.text)
+        t.maxLines = 3
+        t.ellipsize = TextUtils.TruncateAt.END
+        box.addView(t)
+        if (openCard == item.text) {
+            val acts = LinearLayout(context)
+            acts.orientation = HORIZONTAL
+            acts.gravity = Gravity.END
+            val pin = context.tv(if (item.pin) context.tr("Bỏ ghim", "Unpin") else context.tr("Ghim", "Pin"), 13f, th.select, true)
+            pin.setPadding(context.dp(8), context.dp(8), context.dp(8), 0)
+            pin.setOnClickListener {
+                ClipStore.togglePin(context, item.text)
+                openCard = null
+                refresh()
+            }
+            val del = context.tv(context.tr("Xóa", "Delete"), 13f, 0xFFF0524A.toInt(), true)
+            del.setPadding(context.dp(8), context.dp(8), context.dp(4), 0)
+            del.setOnClickListener {
+                ClipStore.remove(context, item.text)
+                openCard = null
+                refresh()
+            }
+            acts.addView(pin)
+            acts.addView(del)
+            box.addView(acts)
+        }
+        box.setOnClickListener { onPaste(item.text) }
+        box.setOnLongClickListener {
+            openCard = if (openCard == item.text) null else item.text
+            refresh()
+            true
+        }
+        return box
+    }
+
     fun refresh() {
         list.removeAllViews()
-        val items = ClipStore.load(context).sortedByDescending { if (it.pin) 1 else 0 }
+        val items = ClipStore.load(context)
         if (items.isEmpty()) {
             val t = context.tv(
                 context.tr("Chưa có gì. Văn bản bạn sao chép sẽ hiện ở đây.", "Nothing yet. Text you copy will show up here."),
@@ -210,30 +283,27 @@ class ClipPanel(
             list.addView(t, lp(MATCH, WRAP))
             return
         }
-        for (it in items) {
-            val row = LinearLayout(context)
-            row.orientation = HORIZONTAL
-            row.gravity = Gravity.CENTER_VERTICAL
-            row.background = roundBg(th.key, context.dpf(10))
-            row.setPadding(context.dp(12), context.dp(10), context.dp(4), context.dp(10))
-            val t = context.tv(it.text, 14f, th.text)
-            t.maxLines = 2
-            t.ellipsize = TextUtils.TruncateAt.END
-            row.addView(t, lp(0, WRAP, 1f))
-            val pin = IconView(context, Icon.PIN, if (it.pin) th.accent else th.sub, 16f)
-            pin.setOnClickListener { _ ->
-                ClipStore.togglePin(context, it.text)
-                refresh()
-            }
-            row.addView(pin, lp(context.dp(40), context.dp(36)))
-            row.setOnClickListener { _ -> onPaste(it.text) }
-            row.setOnLongClickListener { _ ->
-                ClipStore.remove(context, it.text)
-                refresh()
-                true
-            }
-            list.addView(row, lp(MATCH, WRAP).apply { topMargin = context.dp(6) })
+        val now = System.currentTimeMillis()
+        val pinned = items.filter { it.pin }
+        val rest = items.filter { !it.pin }
+        val recent = rest.filter { now - it.time < 10 * 60_000L }.take(4).ifEmpty { rest.take(2) }
+        val other = rest.filter { it !in recent }
+        if (recent.isNotEmpty()) {
+            label(context.tr("GẦN ĐÂY", "RECENT"))
+            grid(recent)
         }
+        if (pinned.isNotEmpty()) {
+            label(context.tr("ĐÃ GHIM", "PINNED"))
+            grid(pinned)
+        }
+        if (other.isNotEmpty()) {
+            label(context.tr("KHÁC", "OTHER"))
+            grid(other)
+        }
+        val hint = context.tv(context.tr("Nhấn giữ một mục để ghim hoặc xóa", "Long-press an item to pin or delete"), 12f, th.sub)
+        hint.gravity = Gravity.CENTER
+        hint.setPadding(0, context.dp(10), 0, context.dp(4))
+        list.addView(hint, lp(MATCH, WRAP))
     }
 }
 
@@ -252,26 +322,55 @@ class Smartbar(
         setBackgroundColor(th.bar)
         tools.orientation = LinearLayout.HORIZONTAL
         tools.gravity = Gravity.CENTER_VERTICAL
-        fun icon(type: Int, act: String, w: Int = 46) {
-            val v = IconView(c, type, th.sub, 20f)
-            v.setOnClickListener { onAction(act) }
-            tools.addView(v, lp(c.dp(w), MATCH))
-        }
-        icon(Icon.EMOJI, "emoji")
-        icon(Icon.CLIP, "clip")
-        icon(Icon.EDIT, "edit")
-        icon(Icon.SETTINGS, "settings")
-        icon(Icon.MORE, "more")
         clipChip.maxLines = 1
         clipChip.ellipsize = TextUtils.TruncateAt.END
         clipChip.background = roundBg(th.key, c.dpf(14))
         clipChip.setPadding(c.dp(12), c.dp(4), c.dp(12), c.dp(4))
         clipChip.gravity = Gravity.CENTER_VERTICAL
         clipChip.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
-        tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
-        icon(Icon.HIDE, "hide", 44)
+        val iconCol = if (th.samsung) th.sub else th.text
+        fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
+            val v = IconView(c, type, iconCol, if (th.samsung) 21f else 19f)
+            v.setOnClickListener { onAction(act) }
+            parent.addView(v, if (weight) lp(0, MATCH, 1f) else lp(c.dp(48), MATCH))
+        }
+        if (th.samsung) {
+            icon(tools, Icon.EMOJI, "emoji", false)
+            icon(tools, Icon.CLIP, "clip", false)
+            icon(tools, Icon.EDIT, "edit", false)
+            icon(tools, Icon.SETTINGS, "settings", false)
+            icon(tools, Icon.MORE, "more", false)
+            tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
+            icon(tools, Icon.HIDE, "hide", false)
+        } else {
+            val toggle = IconView(c, Icon.BACK, th.text, 14f)
+            toggle.background = roundBg(th.key, c.dpf(15))
+            toggle.elevation = if (th.shadow) c.dpf(2) else 0f
+            tools.addView(toggle, lp(c.dp(30), c.dp(30)).apply { setMargins(c.dp(6), 0, c.dp(4), 0) })
+            val actions = LinearLayout(c)
+            actions.orientation = LinearLayout.HORIZONTAL
+            actions.gravity = Gravity.CENTER_VERTICAL
+            icon(actions, Icon.UNDO, "undo", true)
+            icon(actions, Icon.REDO, "redo", true)
+            icon(actions, Icon.CLIP, "clip", true)
+            icon(actions, Icon.EMOJI, "emoji", true)
+            icon(actions, Icon.EDIT, "edit", true)
+            icon(actions, Icon.SETTINGS, "settings", true)
+            icon(actions, Icon.MORE, "more", true)
+            tools.addView(actions, lp(0, MATCH, 1f))
+            val chipBox = LinearLayout(c)
+            chipBox.gravity = Gravity.CENTER_VERTICAL
+            chipBox.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(8), 0) })
+            chipBox.visibility = View.GONE
+            tools.addView(chipBox, lp(0, MATCH, 1f))
+            toggle.setOnClickListener {
+                val open = actions.visibility == View.VISIBLE
+                actions.visibility = if (open) View.GONE else View.VISIBLE
+                chipBox.visibility = if (open) View.VISIBLE else View.GONE
+                toggle.rotation = if (open) 180f else 0f
+            }
+        }
         addView(tools, LayoutParams(MATCH, MATCH))
-
         sugg.orientation = LinearLayout.HORIZONTAL
         sugg.gravity = Gravity.CENTER_VERTICAL
         addView(sugg, LayoutParams(MATCH, MATCH))
@@ -333,6 +432,8 @@ class ToolsPanel(
             Triple(Icon.EDIT, c.tr("Sửa văn bản", "Text editing"), "edit"),
             Triple(Icon.GLOBE, if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English"), "lang"),
             Triple(Icon.THEME, c.tr("Đổi sáng / tối", "Light / dark"), "theme"),
+            Triple(Icon.RESIZE, if (th.samsung) c.tr("Đổi sang kiểu Floris", "Switch to Floris style") else c.tr("Đổi sang kiểu Samsung", "Switch to Samsung style"), "style"),
+            Triple(Icon.GLOBE, c.tr("Chọn bàn phím khác", "Switch keyboard app"), "picker"),
             Triple(Icon.EMOJI, "Emoji", "emoji"),
             Triple(Icon.CLIP, c.tr("Bộ nhớ tạm", "Clipboard"), "clip"),
             Triple(Icon.SETTINGS, c.tr("Cài đặt", "Settings"), "settings")
