@@ -310,7 +310,7 @@ class GinIME : InputMethodService(), KbListener {
             "clip" -> {
                 if (clip == null) {
                     val v = ClipPanel(this, th, { s ->
-                        currentInputConnection?.commitText(s, 1)
+                        if (ClipStore.isImg(s)) pasteImage(s) else currentInputConnection?.commitText(s, 1)
                         showPanel("kb")
                     }, { showPanel("kb") })
                     clip = v
@@ -538,7 +538,8 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         if (w.startsWith("\u0000clip:")) {
             commitComposing()
-            ic.commitText(w.removePrefix("\u0000clip:"), 1)
+            val cv = w.removePrefix("\u0000clip:")
+            if (ClipStore.isImg(cv)) pasteImage(cv) else ic.commitText(cv, 1)
             lastClipTime = 0L
             updateClipChip()
             return
@@ -747,7 +748,28 @@ class GinIME : InputMethodService(), KbListener {
             val desc = clipData.description
             if (Build.VERSION.SDK_INT >= 24 && desc?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return
             if (clipData.itemCount == 0) return
-            val t = clipData.getItemAt(0).coerceToText(this)?.toString() ?: return
+            val item0 = clipData.getItemAt(0)
+            val uri = item0.uri
+            if (uri != null && (item0.text.isNullOrEmpty())) {
+                val mime = contentResolver.getType(uri) ?: (0 until (desc?.mimeTypeCount ?: 0)).map { desc!!.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
+                if (mime != null && mime.startsWith("image/")) {
+                    val ikey = "${desc?.timestamp ?: 0L}:img:$uri"
+                    val pr = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+                    if (pr.getString("clipSeen", "") == ikey) return
+                    pr.edit().putString("clipSeen", ikey).apply()
+                    Thread {
+                        val k = ClipStore.addImage(this, uri, mime)
+                        if (k != null) clipHandler.post {
+                            lastClip = k
+                            lastClipTime = System.currentTimeMillis()
+                            clip?.refresh()
+                            updateClipChip()
+                        }
+                    }.start()
+                    return
+                }
+            }
+            val t = item0.coerceToText(this)?.toString() ?: return
             if (t.isBlank()) return
             val key = "${desc?.timestamp ?: 0L}:${t.length}:${t.hashCode()}"
             val prefs = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
@@ -764,6 +786,32 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private val clipExpire = Runnable { updateClipChip() }
+
+    private fun pasteImage(key: String) {
+        try {
+            val f = ClipStore.imgFile(this, key)
+            if (!f.exists()) return
+            val mime = ClipStore.mimeOf(f.name)
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.clips", f)
+            val ei = currentInputEditorInfo
+            val accepts = ei?.contentMimeTypes?.any { ClipDescription.compareMimeTypes(mime, it) } == true
+            var done = false
+            if (accepts) {
+                val info = android.view.inputmethod.InputContentInfo(uri, ClipDescription("image", arrayOf(mime)), null)
+                done = currentInputConnection?.commitContent(info, android.view.inputmethod.InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true
+            }
+            if (!done) {
+                val cm = getSystemService(ClipboardManager::class.java) ?: return
+                cm.setPrimaryClip(android.content.ClipData.newUri(contentResolver, "image", uri))
+                android.widget.Toast.makeText(
+                    this,
+                    tr("Ô này không nhận ảnh trực tiếp. Đã chép ảnh, nhấn giữ ô nhập rồi chọn Dán.", "This field can't take images directly. Image copied, long-press the field and Paste."),
+                    android.widget.Toast.LENGTH_LONG
+                ).show()
+            }
+        } catch (e: Exception) {
+        }
+    }
 
     private fun fieldEmpty(): Boolean {
         val ic = currentInputConnection ?: return false

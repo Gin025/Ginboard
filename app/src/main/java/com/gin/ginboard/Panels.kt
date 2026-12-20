@@ -19,6 +19,78 @@ import org.json.JSONObject
 class ClipItem(val text: String, var pin: Boolean, val time: Long)
 
 object ClipStore {
+    const val IMG = "\u0001img:"
+    private val thumbs = HashMap<String, android.graphics.Bitmap>()
+
+    fun isImg(t: String) = t.startsWith(IMG)
+
+    fun imgFile(c: Context, t: String) = java.io.File(java.io.File(c.filesDir, "clips"), t.removePrefix(IMG))
+
+    fun mimeOf(t: String): String {
+        val n = t.lowercase()
+        return when {
+            n.endsWith(".png") -> "image/png"
+            n.endsWith(".gif") -> "image/gif"
+            n.endsWith(".webp") -> "image/webp"
+            else -> "image/jpeg"
+        }
+    }
+
+    fun addImage(c: Context, uri: android.net.Uri, mime: String): String? {
+        return try {
+            val bytes = c.contentResolver.openInputStream(uri)?.use { inp ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16384)
+                var total = 0
+                while (true) {
+                    val n = inp.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > 20 * 1024 * 1024) return null
+                    out.write(buf, 0, n)
+                }
+                out.toByteArray()
+            } ?: return null
+            val md = java.security.MessageDigest.getInstance("MD5").digest(bytes)
+            val hex = md.joinToString("") { "%02x".format(it) }
+            val ext = when {
+                mime.contains("png") -> "png"
+                mime.contains("gif") -> "gif"
+                mime.contains("webp") -> "webp"
+                else -> "jpg"
+            }
+            val dir = java.io.File(c.filesDir, "clips")
+            dir.mkdirs()
+            val f = java.io.File(dir, "$hex.$ext")
+            if (!f.exists()) f.writeBytes(bytes)
+            val key = IMG + f.name
+            add(c, key)
+            key
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun thumb(c: Context, t: String): android.graphics.Bitmap? {
+        thumbs[t]?.let { return it }
+        return try {
+            val f = imgFile(c, t)
+            val o = android.graphics.BitmapFactory.Options()
+            o.inJustDecodeBounds = true
+            android.graphics.BitmapFactory.decodeFile(f.path, o)
+            var s = 1
+            while (o.outWidth / (s * 2) >= 300 && o.outHeight / (s * 2) >= 300) s *= 2
+            val o2 = android.graphics.BitmapFactory.Options()
+            o2.inSampleSize = s
+            val b = android.graphics.BitmapFactory.decodeFile(f.path, o2) ?: return null
+            if (thumbs.size > 60) thumbs.clear()
+            thumbs[t] = b
+            b
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun load(c: Context): MutableList<ClipItem> {
         val out = mutableListOf<ClipItem>()
         try {
@@ -37,6 +109,12 @@ object ClipStore {
         val a = JSONArray()
         for (it in list) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time))
         c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().putString("clips", a.toString()).apply()
+        try {
+            val used = list.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
+            java.io.File(c.filesDir, "clips").listFiles()?.forEach { if (it.name !in used) it.delete() }
+            thumbs.keys.retainAll(list.map { it.text }.toSet())
+        } catch (e: Exception) {
+        }
     }
 
     fun add(c: Context, text: String) {
@@ -360,6 +438,7 @@ class ClipPanel(
     }
 
     private fun kind(t: String): String? {
+        if (ClipStore.isImg(t)) return context.tr("🖼 Hình ảnh", "🖼 Image")
         val s = t.trim()
         return when {
             Regex("^(https?://|www\\.)\\S+$").matches(s) -> context.tr("🔗 Đường link", "🔗 URL")
@@ -396,18 +475,30 @@ class ClipPanel(
             val top = context.tv((if (item.pin) "📌 " else "") + (k ?: ""), 11f, th.sub)
             box.addView(top)
         }
-        val t = context.tv(item.text, 14f, th.text)
-        t.maxLines = if (th.samsung) 5 else 3
-        t.ellipsize = TextUtils.TruncateAt.END
+        val t: View = if (ClipStore.isImg(item.text)) {
+            val iv = android.widget.ImageView(context)
+            iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+            iv.setImageBitmap(ClipStore.thumb(context, item.text))
+            iv.clipToOutline = true
+            iv.background = roundBg(th.bg, context.dpf(6))
+            iv.layoutParams = lp(MATCH, if (th.samsung) MATCH else context.dp(90))
+            iv
+        } else {
+            val tt = context.tv(item.text, 14f, th.text)
+            tt.maxLines = if (th.samsung) 5 else 3
+            tt.ellipsize = TextUtils.TruncateAt.END
+            tt
+        }
+        val tlp = t.layoutParams
         if (selecting) {
             val r = LinearLayout(context)
             r.orientation = HORIZONTAL
             val dot = CheckDot(context, th)
             dot.on = item.text in selected
             r.addView(dot, lp(context.dp(20), context.dp(20)).apply { rightMargin = context.dp(4) })
-            r.addView(t, lp(0, WRAP, 1f))
+            r.addView(t, lp(0, tlp?.height ?: WRAP, 1f))
             box.addView(r, 0)
-        } else box.addView(t)
+        } else box.addView(t, tlp ?: lp(MATCH, WRAP))
         box.setOnClickListener {
             if (selecting) {
                 if (!selected.remove(item.text)) selected.add(item.text)
@@ -605,9 +696,7 @@ class Smartbar(
         clipText.setPadding(c.dp(8), 0, 0, 0)
         pill.addView(clipText, lp(WRAP, WRAP, 0f))
         pill.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
-        clipRow.addView(View(c), lp(0, 1, 1f))
-        clipRow.addView(pill, lp(WRAP, c.dp(34)))
-        clipRow.addView(View(c), lp(0, 1, 1f))
+        clipRow.addView(pill, lp(0, c.dp(34), 1f).apply { leftMargin = c.dp(10) })
         val close = c.tv("✕", 16f, th.sub)
         close.gravity = Gravity.CENTER
         close.setOnClickListener { onAction("clipdismiss") }
@@ -660,7 +749,8 @@ class Smartbar(
     fun setClip(text: String?) {
         chipText = text ?: ""
         val one = chipText.replace('\n', ' ').trim()
-        clipText.text = if (one.length > 40) one.take(40) + "…" else one
+        clipText.text = if (ClipStore.isImg(chipText)) context.tr("🖼 Hình ảnh vừa sao chép", "🖼 Copied image")
+        else if (one.length > 40) one.take(40) + "…" else one
         refreshMode()
     }
 
