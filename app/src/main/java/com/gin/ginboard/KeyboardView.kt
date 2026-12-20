@@ -186,7 +186,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                     else -> fg
                 }
                 val drawType = if (theme.samsung && k.code == Key.SHIFT && type == Icon.SHIFT_ON) Icon.SHIFT else type
-                Icon.draw(cv, drawType, cx, cy, context.dpf(18), col, iconP)
+                Icon.draw(cv, drawType, cx, cy, context.dpf(if (theme.samsung) 16 else 18), col, iconP)
                 continue
             }
             if (k.code == Key.SPACE) {
@@ -195,12 +195,22 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             val label = display(k)
             val big = label.length == 1 || (label.length == 2 && !label[0].isLetterOrDigit())
-            drawText(cv, label, cx, cy, (if (big) 22f else 14f) * theme.fontScale, fg, false)
+            val digitRow = label.length == 1 && label[0].isDigit() && k.hint == null
+            val size = when {
+                !big -> if (theme.samsung) 14f else 15f
+                theme.samsung && digitRow -> 18f
+                theme.samsung -> 20f
+                else -> 22f
+            }
+            val cyText = if (theme.samsung && k.hint != null && theme.hints) cy + context.dpf(1.5f) else cy
+            drawText(cv, label, cx, cyText, size * theme.fontScale, fg, false)
             if (k.hint != null && theme.hints) {
-                text.textSize = 11f * resources.displayMetrics.scaledDensity
+                text.textSize = (if (theme.samsung) 9.5f else 11f) * resources.displayMetrics.scaledDensity
                 text.color = theme.sub
-                text.typeface = Typeface.MONOSPACE
-                cv.drawText(k.hint, r.right - context.dpf(7), r.top + context.dpf(13), text)
+                text.typeface = if (theme.samsung) Typeface.DEFAULT else Typeface.MONOSPACE
+                val hx = if (theme.samsung) r.right - context.dpf(6) else r.right - context.dpf(7)
+                val hy = if (theme.samsung) r.top + context.dpf(11) else r.top + context.dpf(13)
+                cv.drawText(k.hint, hx, hy, text)
             }
         }
     }

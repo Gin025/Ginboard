@@ -395,9 +395,10 @@ class Smartbar(
             icon(actions, Icon.REDO, "redo", true)
             icon(actions, Icon.CLIP, "clip", true)
             icon(actions, Icon.EMOJI, "emoji", true)
+            icon(actions, Icon.KB_HIDE, "hide", true)
             icon(actions, Icon.EDIT, "edit", true)
-            icon(actions, Icon.SETTINGS, "settings", true)
             icon(actions, Icon.MORE, "more", true)
+            icon(actions, Icon.SETTINGS, "settings", true)
             tools.addView(actions, lp(0, MATCH, 1f))
             val chipBox = LinearLayout(c)
             chipBox.gravity = Gravity.CENTER_VERTICAL

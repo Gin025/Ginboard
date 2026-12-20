@@ -140,7 +140,7 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf(tr("Theo phong cách", "Match style"), tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")),
             arrayOf("auto", "s", "m", "l"), "gap", "auto"
         )
-        toggle(keys, tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)"), tr("Tắt để phím chỉ có chữ như mặc định", "Off: labels only, like default"), "keyBoxes1", false)
+        toggle(keys, tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)"), tr("Tắt để phím chỉ có chữ, không có ô", "Off: labels only, no key boxes"), "keyBoxes1", true)
         toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách 2", "Style 2 only"), "shadow", true)
 
         val fb = section(tr("Vuốt, chạm và phản hồi", "Swipe, touch and feedback"))

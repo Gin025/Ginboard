@@ -162,9 +162,9 @@ class Theme(
             }
             return if (samsung) {
                 val sel = if (P.i(c, "accent", -1) < 0) 0xFF3E91FF.toInt() else acc
-                val boxes = P.b(c, "keyBoxes1", false)
+                val boxes = P.b(c, "keyBoxes1", true)
                 if (dark) Theme(
-                    0xFF1A1A1A.toInt(), 0xFF2E2E2E.toInt(), 0xFF2E2E2E.toInt(), 0xFF3C3C3C.toInt(),
+                    0xFF141414.toInt(), 0xFF262626.toInt(), 0xFF262626.toInt(), 0xFF3A3A3A.toInt(),
                     0xFFF2F2F2.toInt(), 0xFF8C8C8C.toInt(), sel, 0xFF1A1A1A.toInt(), true,
                     0xFF333333.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
                     true, false, sel, boxes, 0xFF1E2133.toInt()
@@ -247,6 +247,7 @@ object Icon {
     const val BACK = 24
     const val TRASH = 25
     const val KEYBOARD = 26
+    const val KB_HIDE = 27
 
     private val path = Path()
     private val rect = RectF()
@@ -423,6 +424,16 @@ object Icon {
                 for (i in 0..3) cv.drawCircle(cx - h * 0.6f + i * h * 0.4f, cy - h * 0.2f, s * 0.04f, p)
                 p.style = Paint.Style.STROKE
                 cv.drawLine(cx - h * 0.4f, cy + h * 0.3f, cx + h * 0.4f, cy + h * 0.3f, p)
+            }
+            KB_HIDE -> {
+                rect.set(cx - h, cy - h * 0.85f, cx + h, cy + h * 0.25f)
+                cv.drawRoundRect(rect, s * 0.08f, s * 0.08f, p)
+                p.style = Paint.Style.FILL
+                for (i in 0..3) cv.drawCircle(cx - h * 0.6f + i * h * 0.4f, cy - h * 0.5f, s * 0.04f, p)
+                p.style = Paint.Style.STROKE
+                cv.drawLine(cx - h * 0.45f, cy - h * 0.12f, cx + h * 0.45f, cy - h * 0.12f, p)
+                cv.drawLine(cx - h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
+                cv.drawLine(cx + h * 0.3f, cy + h * 0.55f, cx, cy + h * 0.85f, p)
             }
             BACK -> {
                 path.moveTo(cx + h * 0.3f, cy - h * 0.7f)
