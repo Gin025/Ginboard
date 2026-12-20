@@ -125,7 +125,7 @@ class Theme(
                     "s" -> 3
                     "m" -> 8
                     "l" -> 14
-                    else -> if (samsung) 10 else 8
+                    else -> 8
                 }
             )
             val gap = P.s(c, "gap", "auto")
@@ -134,7 +134,7 @@ class Theme(
                     "s" -> 1.5f
                     "m" -> 2.5f
                     "l" -> 3.5f
-                    else -> if (samsung) 3f else 2.5f
+                    else -> if (samsung) 1.8f else 2.5f
                 }
             )
             val gapV = c.dpf(
@@ -142,7 +142,7 @@ class Theme(
                     "s" -> 3.5f
                     "m" -> 5f
                     "l" -> 7f
-                    else -> if (samsung) 7f else 5f
+                    else -> if (samsung) 4.5f else 5f
                 }
             )
             val shadow = !samsung && P.b(c, "shadow", true)
