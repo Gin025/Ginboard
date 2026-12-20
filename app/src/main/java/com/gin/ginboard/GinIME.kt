@@ -139,9 +139,29 @@ class GinIME : InputMethodService(), KbListener {
         return root
     }
 
+    @Suppress("DEPRECATION")
+    private fun colorNavBar() {
+        val w = window?.window ?: return
+        try {
+            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+            w.navigationBarColor = th.bg
+            if (android.os.Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = th.bg
+            val d = w.decorView
+            val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+            d.systemUiVisibility = if (th.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
+        } catch (e: Exception) {
+        }
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        colorNavBar()
+    }
+
     private fun rebuild() {
         commitComposing()
         setInputView(onCreateInputView())
+        colorNavBar()
         updateAutoCap()
     }
 
@@ -188,6 +208,7 @@ class GinIME : InputMethodService(), KbListener {
         if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }
+        colorNavBar()
         raw.setLength(0)
         composing = ""
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
