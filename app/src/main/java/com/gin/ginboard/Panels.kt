@@ -159,62 +159,169 @@ class EmojiPanel(
     }
 }
 
+class CheckDot(c: Context, private val th: Theme) : View(c) {
+    var on = false
+        set(v) { field = v; invalidate() }
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val d = resources.displayMetrics.density
+        val r = minOf(width, height) / 2f - d * 1.2f
+        val cx = width / 2f
+        val cy = height / 2f
+        if (on) {
+            paint.style = android.graphics.Paint.Style.FILL
+            paint.color = th.text
+            canvas.drawCircle(cx, cy, r, paint)
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = d * 1.8f
+            paint.strokeCap = android.graphics.Paint.Cap.ROUND
+            paint.strokeJoin = android.graphics.Paint.Join.ROUND
+            paint.color = th.bg
+            val path = android.graphics.Path()
+            path.moveTo(cx - r * 0.45f, cy + r * 0.02f)
+            path.lineTo(cx - r * 0.1f, cy + r * 0.36f)
+            path.lineTo(cx + r * 0.48f, cy - r * 0.3f)
+            canvas.drawPath(path, paint)
+        } else {
+            paint.style = android.graphics.Paint.Style.STROKE
+            paint.strokeWidth = d * 1.3f
+            paint.color = th.sub
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+    }
+}
+
 class ClipPanel(
     c: Context,
     private val th: Theme,
     private val onPaste: (String) -> Unit,
     private val onAbc: () -> Unit
 ) : LinearLayout(c) {
-    private val list = LinearLayout(c)
-    private var openCard: String? = null
-    private var pinnedOnly = false
-
     private val head = LinearLayout(c)
+    private val list = LinearLayout(c)
+    private val scroll = ScrollView(c)
+    private val confirm = LinearLayout(c)
+    private var pinnedOnly = false
     private var selecting = false
     private val selected = mutableSetOf<String>()
     private var visible: List<ClipItem> = emptyList()
 
-    private fun startSelect() {
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(th.bg)
+        head.orientation = HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        addView(head, lp(MATCH, c.dp(44)))
+        list.orientation = VERTICAL
+        list.setPadding(c.dp(8), 0, c.dp(8), c.dp(8))
+        scroll.addView(list)
+        addView(scroll, lp(MATCH, 0, 1f))
+        confirm.orientation = VERTICAL
+        confirm.visibility = GONE
+        addView(confirm, lp(MATCH, WRAP).apply { setMargins(c.dp(10), c.dp(6), c.dp(10), c.dp(8)) })
+        refresh()
+    }
+
+    private fun startSelect(first: String?) {
         if (ClipStore.load(context).isEmpty()) return
         selecting = true
         selected.clear()
-        openCard = null
+        if (first != null) selected.add(first)
         refresh()
     }
 
     private fun endSelect() {
         selecting = false
         selected.clear()
+        hideConfirm()
         refresh()
+    }
+
+    private fun hideConfirm() {
+        confirm.visibility = GONE
+        head.alpha = 1f
+        scroll.alpha = 1f
+    }
+
+    private fun askDelete() {
+        val c = context
+        val n = selected.size
+        if (n == 0) return
+        confirm.removeAllViews()
+        confirm.background = roundBg(if (th.samsung) th.clipCard else th.key, c.dpf(22))
+        val t = c.tv(c.tr("Xóa $n mục?", "Delete $n item${if (n > 1) "s" else ""}?"), 15f, th.text)
+        t.setPadding(c.dp(22), c.dp(18), c.dp(22), c.dp(6))
+        confirm.addView(t)
+        val row = LinearLayout(c)
+        row.orientation = HORIZONTAL
+        row.gravity = Gravity.CENTER_VERTICAL
+        val cancel = c.tv(c.tr("Hủy", "Cancel"), 16f, th.text, true)
+        cancel.gravity = Gravity.CENTER
+        cancel.setOnClickListener { hideConfirm() }
+        row.addView(cancel, lp(0, c.dp(50), 1f))
+        val bar = View(c)
+        bar.setBackgroundColor(th.sub)
+        bar.alpha = 0.5f
+        row.addView(bar, lp(c.dp(1), c.dp(18)))
+        val del = c.tv(c.tr("Xóa", "Delete"), 16f, 0xFFF0524A.toInt(), true)
+        del.gravity = Gravity.CENTER
+        del.setOnClickListener {
+            ClipStore.removeMany(context, selected.toSet())
+            endSelect()
+        }
+        row.addView(del, lp(0, c.dp(50), 1f))
+        confirm.addView(row, lp(MATCH, WRAP).apply { bottomMargin = c.dp(4) })
+        confirm.visibility = VISIBLE
+        head.alpha = 0.35f
+        scroll.alpha = 0.35f
+    }
+
+    private fun pinSelected() {
+        if (selected.isEmpty()) return
+        val items = ClipStore.load(context).filter { it.text in selected }
+        val pinAll = items.any { !it.pin }
+        for (it in items) if (it.pin != pinAll) ClipStore.togglePin(context, it.text)
+        endSelect()
     }
 
     private fun buildHead() {
         val c = context
         head.removeAllViews()
         if (selecting) {
-            val x = c.tv("✕", 18f, th.text)
-            x.gravity = Gravity.CENTER
-            x.setOnClickListener { endSelect() }
-            head.addView(x, lp(c.dp(46), MATCH))
-            val n = selected.size
-            head.addView(c.tv(if (n == 0) c.tr("Chọn mục cần xóa", "Select items") else c.tr("Đã chọn $n", "$n selected"), 16f, th.text), lp(0, WRAP, 1f))
+            val back = IconView(c, if (th.samsung) Icon.KEYBOARD else Icon.BACK, th.sub, 18f)
+            back.setOnClickListener { endSelect() }
+            head.addView(back, lp(c.dp(46), MATCH))
+            if (th.samsung) {
+                val bar = View(c)
+                bar.setBackgroundColor(th.sub)
+                head.addView(bar, lp(c.dp(1), c.dp(18)))
+            }
             val allSel = visible.isNotEmpty() && visible.all { it.text in selected }
-            val all = c.tv(if (allSel) c.tr("Bỏ chọn", "None") else c.tr("Tất cả", "All"), 14f, th.select, true)
-            all.setPadding(c.dp(12), c.dp(8), c.dp(12), c.dp(8))
-            all.setOnClickListener {
+            val allBox = LinearLayout(c)
+            allBox.orientation = HORIZONTAL
+            allBox.gravity = Gravity.CENTER_VERTICAL
+            allBox.setPadding(c.dp(12), 0, c.dp(8), 0)
+            val dot = CheckDot(c, th)
+            dot.on = allSel
+            allBox.addView(dot, lp(c.dp(22), c.dp(22)))
+            allBox.addView(c.tv("  " + c.tr("Tất cả", "All"), 15f, th.text))
+            allBox.setOnClickListener {
                 if (allSel) selected.clear() else visible.forEach { selected.add(it.text) }
                 refresh()
             }
-            head.addView(all)
-            val del = c.tv(c.tr("Xóa", "Delete"), 14f, if (n > 0) 0xFFF0524A.toInt() else th.sub, true)
-            del.setPadding(c.dp(12), c.dp(8), c.dp(14), c.dp(8))
-            del.setOnClickListener {
-                if (selected.isNotEmpty()) {
-                    ClipStore.removeMany(context, selected.toSet())
-                    endSelect()
-                }
-            }
-            head.addView(del)
+            head.addView(allBox, lp(WRAP, MATCH))
+            head.addView(View(c), lp(0, 1, 1f))
+            head.addView(c.tv(selected.size.toString(), 15f, th.text), lp(WRAP, WRAP).apply { rightMargin = c.dp(10) })
+            val bar2 = View(c)
+            bar2.setBackgroundColor(th.sub)
+            head.addView(bar2, lp(c.dp(1), c.dp(18)))
+            val pin = IconView(c, Icon.PIN, if (selected.isEmpty()) th.sub else th.text, 18f)
+            pin.setOnClickListener { pinSelected() }
+            head.addView(pin, lp(c.dp(44), MATCH))
+            val trash = IconView(c, Icon.TRASH, if (selected.isEmpty()) th.sub else th.text, 18f)
+            trash.setOnClickListener { askDelete() }
+            head.addView(trash, lp(c.dp(44), MATCH))
             return
         }
         if (th.samsung) {
@@ -232,7 +339,7 @@ class ClipPanel(
             }
             head.addView(pinBtn, lp(c.dp(44), MATCH))
             val trash = IconView(c, Icon.TRASH, th.text, 18f)
-            trash.setOnClickListener { startSelect() }
+            trash.setOnClickListener { startSelect(null) }
             head.addView(trash, lp(c.dp(44), MATCH))
         } else {
             val back = IconView(c, Icon.BACK, th.text, 18f)
@@ -241,23 +348,9 @@ class ClipPanel(
             head.addView(c.tv(c.tr("Bộ nhớ tạm", "Clipboard"), 17f, th.text), lp(0, WRAP, 1f))
             val clear = c.tv(c.tr("Xóa", "Clear"), 14f, th.sub, true)
             clear.setPadding(c.dp(14), c.dp(8), c.dp(14), c.dp(8))
-            clear.setOnClickListener { startSelect() }
+            clear.setOnClickListener { startSelect(null) }
             head.addView(clear)
         }
-    }
-
-    init {
-        orientation = VERTICAL
-        setBackgroundColor(th.bg)
-        head.orientation = HORIZONTAL
-        head.gravity = Gravity.CENTER_VERTICAL
-        addView(head, lp(MATCH, c.dp(44)))
-        list.orientation = VERTICAL
-        list.setPadding(c.dp(8), 0, c.dp(8), c.dp(8))
-        val sc = ScrollView(c)
-        sc.addView(list)
-        addView(sc, lp(MATCH, 0, 1f))
-        refresh()
     }
 
     private fun label(t: String) {
@@ -296,16 +389,9 @@ class ClipPanel(
     private fun card(item: ClipItem): View {
         val box = LinearLayout(context)
         box.orientation = VERTICAL
-        val isSel = selecting && item.text in selected
-        box.background = roundBg(if (th.samsung) th.clipCard else th.key, th.radius + context.dpf(2)).apply {
-            if (isSel) setStroke(context.dp(2), th.select)
-        }
-        box.setPadding(context.dp(12), context.dp(9), context.dp(12), context.dp(9))
+        box.background = roundBg(if (th.samsung) th.clipCard else th.key, th.radius + context.dpf(2))
+        box.setPadding(context.dp(10), context.dp(9), context.dp(10), context.dp(9))
         val k = kind(item.text)
-        if (selecting) {
-            val mark = context.tv(if (isSel) "●" else "○", 15f, if (isSel) th.select else th.sub, true)
-            box.addView(mark)
-        }
         if (k != null || item.pin) {
             val top = context.tv((if (item.pin) "📌 " else "") + (k ?: ""), 11f, th.sub)
             box.addView(top)
@@ -313,29 +399,15 @@ class ClipPanel(
         val t = context.tv(item.text, 14f, th.text)
         t.maxLines = if (th.samsung) 5 else 3
         t.ellipsize = TextUtils.TruncateAt.END
-        box.addView(t)
-        if (!selecting && openCard == item.text) {
-            val acts = LinearLayout(context)
-            acts.orientation = HORIZONTAL
-            acts.gravity = Gravity.END
-            val pin = context.tv(if (item.pin) context.tr("Bỏ ghim", "Unpin") else context.tr("Ghim", "Pin"), 13f, th.select, true)
-            pin.setPadding(context.dp(8), context.dp(8), context.dp(8), 0)
-            pin.setOnClickListener {
-                ClipStore.togglePin(context, item.text)
-                openCard = null
-                refresh()
-            }
-            val del = context.tv(context.tr("Xóa", "Delete"), 13f, 0xFFF0524A.toInt(), true)
-            del.setPadding(context.dp(8), context.dp(8), context.dp(4), 0)
-            del.setOnClickListener {
-                ClipStore.remove(context, item.text)
-                openCard = null
-                refresh()
-            }
-            acts.addView(pin)
-            acts.addView(del)
-            box.addView(acts)
-        }
+        if (selecting) {
+            val r = LinearLayout(context)
+            r.orientation = HORIZONTAL
+            val dot = CheckDot(context, th)
+            dot.on = item.text in selected
+            r.addView(dot, lp(context.dp(20), context.dp(20)).apply { rightMargin = context.dp(4) })
+            r.addView(t, lp(0, WRAP, 1f))
+            box.addView(r, 0)
+        } else box.addView(t)
         box.setOnClickListener {
             if (selecting) {
                 if (!selected.remove(item.text)) selected.add(item.text)
@@ -343,21 +415,24 @@ class ClipPanel(
             } else onPaste(item.text)
         }
         box.setOnLongClickListener {
-            if (selecting) return@setOnLongClickListener false
-            openCard = if (openCard == item.text) null else item.text
-            refresh()
+            if (selecting) {
+                if (!selected.remove(item.text)) selected.add(item.text)
+                refresh()
+            } else startSelect(item.text)
             true
         }
         return box
     }
 
     fun refresh() {
+        val y = scroll.scrollY
         list.removeAllViews()
         val items = ClipStore.load(context)
         selected.retainAll(items.map { it.text }.toSet())
         if (items.isEmpty()) selecting = false
         visible = if (th.samsung && pinnedOnly) items.filter { it.pin } else items
         buildHead()
+        scroll.post { scroll.scrollTo(0, y) }
         if (items.isEmpty()) {
             val t = context.tv(
                 context.tr("Chưa có gì. Văn bản bạn sao chép sẽ hiện ở đây.", "Nothing yet. Text you copy will show up here."),
@@ -403,16 +478,16 @@ class ClipPanel(
                     c.timeInMillis = g[0].time
                     val d = c.get(java.util.Calendar.DAY_OF_MONTH)
                     val m = c.get(java.util.Calendar.MONTH) + 1
-                    val y = c.get(java.util.Calendar.YEAR)
-                    if (Lang.en(context)) "$m/$d/$y" else "$d/$m/$y"
+                    val yy = c.get(java.util.Calendar.YEAR)
+                    if (Lang.en(context)) "$m/$d/$yy" else "$d/$m/$yy"
                 }
             }
             label(title)
             grid(g)
         }
         val hint = context.tv(
-            if (selecting) context.tr("Chạm vào mục để chọn, rồi bấm Xóa", "Tap items to select, then Delete")
-            else context.tr("Nhấn giữ một mục để ghim hoặc xóa", "Long-press an item to pin or delete"), 12f, th.sub
+            if (selecting) context.tr("Chạm để chọn thêm hoặc bỏ chọn", "Tap to select or deselect")
+            else context.tr("Nhấn giữ một mục để chọn, ghim hoặc xóa", "Long-press an item to select, pin or delete"), 12f, th.sub
         )
         hint.gravity = Gravity.CENTER
         hint.setPadding(0, context.dp(10), 0, context.dp(4))
