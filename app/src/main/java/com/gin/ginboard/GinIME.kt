@@ -236,6 +236,7 @@ class GinIME : InputMethodService(), KbListener {
             bar?.showSuggestions(emptyList())
         }
         if (raw.isEmpty()) updateAutoCap()
+        updateClipChip()
     }
 
     private fun setPage(p: Int) {
@@ -309,6 +310,8 @@ class GinIME : InputMethodService(), KbListener {
             }
         }
         panel = name
+        bar?.editMode = name == "tools"
+        updateClipChip()
         kbBox?.visibility = if (name == "kb") View.VISIBLE else View.INVISIBLE
         emoji?.visibility = if (name == "emoji") View.VISIBLE else View.GONE
         clip?.visibility = if (name == "clip") View.VISIBLE else View.GONE
@@ -361,6 +364,10 @@ class GinIME : InputMethodService(), KbListener {
             "picker" -> getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
             "mic" -> startVoice()
             "micstop" -> stopVoice(true)
+            "tbchanged" -> {
+                rebuild()
+                showPanel("tools")
+            }
             "customize" -> {
                 commitComposing()
                 val i = Intent(this, ToolbarActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -733,11 +740,19 @@ class GinIME : InputMethodService(), KbListener {
 
     private val clipExpire = Runnable { updateClipChip() }
 
+    private fun fieldEmpty(): Boolean {
+        val ic = currentInputConnection ?: return false
+        val before = ic.getTextBeforeCursor(1, 0)
+        val after = ic.getTextAfterCursor(1, 0)
+        return before.isNullOrEmpty() && after.isNullOrEmpty()
+    }
+
     private fun updateClipChip() {
         val age = System.currentTimeMillis() - lastClipTime
-        val recent = lastClip.isNotEmpty() && age < 60_000
-        bar?.setClip(if (recent) lastClip else null)
+        val recent = lastClip.isNotEmpty() && age < 3 * 60_000
+        val show = recent && raw.isEmpty() && panel != "tools" && fieldEmpty()
+        bar?.setClip(if (show) lastClip else null)
         clipHandler.removeCallbacks(clipExpire)
-        if (recent) clipHandler.postDelayed(clipExpire, 60_000 - age + 100)
+        if (recent) clipHandler.postDelayed(clipExpire, 3 * 60_000 - age + 100)
     }
 }

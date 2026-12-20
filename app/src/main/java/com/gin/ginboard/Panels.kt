@@ -361,6 +361,8 @@ class Smartbar(
     private val clipRow = LinearLayout(c)
     private val clipText = c.tv("", 15f, th.text)
     private var composing = false
+    var editMode = false
+    private val barIcons = mutableListOf<View>()
     private val listenRow = LinearLayout(c)
     private val listenText = c.tv("", 15f, th.text)
 
@@ -378,9 +380,18 @@ class Smartbar(
         val iconCol = if (th.samsung) th.sub else th.text
         fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
             val v = IconView(c, type, iconCol, if (th.samsung) 21f else 19f)
+            v.tag = act
+            barIcons.add(v)
             v.setOnClickListener { onAction(act) }
             v.setOnLongClickListener {
-                onAction("customize")
+                if (editMode && act != "more") {
+                    v.startDragAndDrop(
+                        android.content.ClipData.newPlainText("gbtool", "bar:$act"),
+                        View.DragShadowBuilder(v), null, 0
+                    )
+                } else {
+                    onAction("more")
+                }
                 true
             }
             parent.addView(v, if (weight) lp(0, MATCH, 1f) else lp(c.dp(48), MATCH))
@@ -415,6 +426,27 @@ class Smartbar(
             }
         }
         addView(tools, LayoutParams(MATCH, MATCH))
+        setOnDragListener { _, e ->
+            when (e.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED -> e.clipDescription?.label == "gbtool"
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                    setBackgroundColor(th.pressed)
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_EXITED, android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    setBackgroundColor(th.bar)
+                    true
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    setBackgroundColor(th.bar)
+                    val d = e.clipData?.getItemAt(0)?.text?.toString() ?: ""
+                    val act = d.substringAfter(":")
+                    if (act.isNotEmpty()) dropOnBar(act, e.x)
+                    true
+                }
+                else -> true
+            }
+        }
 
         clipRow.orientation = LinearLayout.HORIZONTAL
         clipRow.gravity = Gravity.CENTER_VERTICAL
@@ -458,6 +490,25 @@ class Smartbar(
         sugg.gravity = Gravity.CENTER_VERTICAL
         addView(sugg, LayoutParams(MATCH, MATCH))
         sugg.visibility = View.GONE
+    }
+
+    private fun dropOnBar(act: String, x: Float) {
+        val me = IntArray(2)
+        getLocationInWindow(me)
+        var idx = 0
+        for (v in barIcons) {
+            val a = v.tag as? String ?: continue
+            if (a == act) continue
+            val loc = IntArray(2)
+            v.getLocationInWindow(loc)
+            val cx = loc[0] - me[0] + v.width / 2f
+            if (cx < x) idx++
+        }
+        val l = Toolbar.get(context, th.samsung).toMutableList()
+        l.remove(act)
+        l.add(idx.coerceIn(0, l.size), act)
+        Toolbar.save(context, th.samsung, l)
+        onAction("tbchanged")
     }
 
     fun setLang(vi: Boolean) {}
@@ -532,63 +583,98 @@ class ToolsPanel(
     init {
         orientation = VERTICAL
         setBackgroundColor(th.bg)
-        setPadding(c.dp(8), c.dp(10), c.dp(8), c.dp(8))
-        val items = listOf(
-            Triple(Icon.ONEHAND, c.tr("Bàn phím một tay", "One-handed"), "onehand"),
-            Triple(Icon.RESIZE, c.tr("Kích cỡ bàn phím", "Keyboard size"), "resize"),
-            Triple(Icon.EDIT, c.tr("Sửa văn bản", "Text editing"), "edit"),
-            Triple(Icon.GLOBE, if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English"), "lang"),
-            Triple(Icon.THEME, c.tr("Đổi sáng / tối", "Light / dark"), "theme"),
-            Triple(Icon.THEME, if (th.samsung) c.tr("Đổi sang phong cách 2", "Switch to style 2") else c.tr("Đổi sang phong cách 1", "Switch to style 1"), "style"),
-            Triple(Icon.GLOBE, c.tr("Chọn bàn phím khác", "Switch keyboard app"), "picker"),
-            Triple(Icon.EMOJI, "Emoji", "emoji"),
-            Triple(Icon.CLIP, c.tr("Bộ nhớ tạm", "Clipboard"), "clip"),
-            Triple(Icon.SETTINGS, c.tr("Cài đặt", "Settings"), "settings"),
-            Triple(-1, c.tr("Tùy chỉnh thanh công cụ", "Customize toolbar"), "customize")
+        setPadding(c.dp(8), c.dp(6), c.dp(8), c.dp(6))
+        val head = LinearLayout(c)
+        head.orientation = HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        val back = c.tv("ABC", 13f, th.text, true)
+        back.gravity = Gravity.CENTER
+        back.background = roundBg(th.key, c.dpf(8))
+        back.setOnClickListener { onAction("abc") }
+        head.addView(back, lp(c.dp(56), c.dp(30)))
+        val hint = c.tv(
+            c.tr("Nhấn giữ rồi kéo biểu tượng lên thanh công cụ để thêm, kéo từ thanh xuống đây để bỏ",
+                "Long-press and drag an icon up to the toolbar to add it, drag from the toolbar down here to remove"),
+            11f, th.sub
         )
+        hint.setPadding(c.dp(10), 0, 0, 0)
+        head.addView(hint, lp(0, WRAP, 1f))
+        addView(head, lp(MATCH, WRAP).apply { bottomMargin = c.dp(6) })
+
+        val onBar = Toolbar.get(c, th.samsung)
+        val items = Toolbar.ALL.filter { it != "more" && it !in onBar }
+        val grid = LinearLayout(c)
+        grid.orientation = VERTICAL
         var line: LinearLayout? = null
-        items.forEachIndexed { i, it ->
+        items.forEachIndexed { i, a ->
             if (i % 4 == 0) {
-                line = LinearLayout(c).also { l ->
-                    l.orientation = HORIZONTAL
-                    addView(l, lp(MATCH, 0, 1f))
-                }
+                val l = LinearLayout(c)
+                l.orientation = HORIZONTAL
+                grid.addView(l, lp(MATCH, 0, 1f))
+                line = l
             }
             val tile = LinearLayout(c)
             tile.orientation = VERTICAL
             tile.gravity = Gravity.CENTER
-            val ic: View = if (it.first == -1) {
-                c.centerText("+", 26f, th.text).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setStroke(c.dp(2), th.sub)
-                    }
-                }
-            } else {
-                IconView(c, it.first, th.text, 22f).apply { background = roundBg(th.key, c.dpf(26)) }
-            }
-            tile.addView(ic, lp(c.dp(52), c.dp(52)))
-            val t = c.tv(it.second, 12f, th.text)
+            val ic = IconView(c, Toolbar.icon(a, th.samsung), th.text, 22f)
+            ic.background = roundBg(th.key, c.dpf(24))
+            tile.addView(ic, lp(c.dp(48), c.dp(48)))
+            val label = if (a == "lang") {
+                if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English")
+            } else Toolbar.name(c, a)
+            val t = c.tv(label, 11f, th.text)
             t.gravity = Gravity.CENTER
             t.maxLines = 2
-            tile.addView(t, lp(MATCH, WRAP).apply { topMargin = c.dp(4) })
-            tile.setOnClickListener { _ -> onAction(it.third) }
-            ic.setOnClickListener { _ -> onAction(it.third) }
-            tile.setOnLongClickListener { _ ->
-                onAction("customize")
-                true
-            }
-            ic.setOnLongClickListener { _ ->
-                onAction("customize")
+            tile.addView(t, lp(MATCH, WRAP).apply { topMargin = c.dp(3) })
+            tile.setOnClickListener { onAction(a) }
+            tile.setOnLongClickListener { v ->
+                v.startDragAndDrop(
+                    android.content.ClipData.newPlainText("gbtool", "grid:$a"),
+                    View.DragShadowBuilder(ic), null, 0
+                )
                 true
             }
             line?.addView(tile, lp(0, MATCH, 1f))
         }
-        val back = c.tv("ABC", 14f, th.text, true)
-        back.gravity = Gravity.CENTER
-        back.background = roundBg(th.key, c.dpf(8))
-        back.setOnClickListener { onAction("abc") }
-        addView(back, lp(c.dp(72), c.dp(36)).apply { gravity = Gravity.START })
+        if (items.isEmpty()) {
+            val t = c.tv(c.tr("Tất cả công cụ đã ở trên thanh công cụ", "All tools are already on the toolbar"), 13f, th.sub)
+            t.gravity = Gravity.CENTER
+            grid.addView(t, lp(MATCH, 0, 1f))
+        } else {
+            val rem = items.size % 4
+            if (rem != 0) repeat(4 - rem) { line?.addView(View(c), lp(0, MATCH, 1f)) }
+        }
+        addView(grid, lp(MATCH, 0, 1f))
+
+        setOnDragListener { _, e ->
+            when (e.action) {
+                android.view.DragEvent.ACTION_DRAG_STARTED ->
+                    e.clipDescription?.label == "gbtool"
+                android.view.DragEvent.ACTION_DRAG_ENTERED -> {
+                    setBackgroundColor(th.pressed)
+                    true
+                }
+                android.view.DragEvent.ACTION_DRAG_EXITED, android.view.DragEvent.ACTION_DRAG_ENDED -> {
+                    setBackgroundColor(th.bg)
+                    true
+                }
+                android.view.DragEvent.ACTION_DROP -> {
+                    setBackgroundColor(th.bg)
+                    val d = e.clipData?.getItemAt(0)?.text?.toString() ?: ""
+                    if (d.startsWith("bar:")) {
+                        val act = d.removePrefix("bar:")
+                        if (act != "more") {
+                            val l = Toolbar.get(context, th.samsung).toMutableList()
+                            l.remove(act)
+                            Toolbar.save(context, th.samsung, l)
+                            onAction("tbchanged")
+                        }
+                    }
+                    true
+                }
+                else -> true
+            }
+        }
     }
 }
 
