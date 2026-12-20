@@ -358,9 +358,13 @@ class Smartbar(
     private val sugg = LinearLayout(c)
     private val clipChip = c.tv("", 13f, th.text)
     private var chipText = ""
+    private val clipRow = LinearLayout(c)
+    private val clipText = c.tv("", 15f, th.text)
+    private var composing = false
 
     init {
         setBackgroundColor(th.bar)
+        clipChip.visibility = View.GONE
         tools.orientation = LinearLayout.HORIZONTAL
         tools.gravity = Gravity.CENTER_VERTICAL
         clipChip.maxLines = 1
@@ -413,6 +417,30 @@ class Smartbar(
             }
         }
         addView(tools, LayoutParams(MATCH, MATCH))
+
+        clipRow.orientation = LinearLayout.HORIZONTAL
+        clipRow.gravity = Gravity.CENTER_VERTICAL
+        val pill = LinearLayout(c)
+        pill.orientation = LinearLayout.HORIZONTAL
+        pill.gravity = Gravity.CENTER
+        pill.background = roundBg(th.key, c.dpf(16))
+        pill.setPadding(c.dp(12), 0, c.dp(14), 0)
+        pill.addView(IconView(c, Icon.CLIP, th.text, 16f), lp(c.dp(24), c.dp(24)))
+        clipText.maxLines = 1
+        clipText.ellipsize = TextUtils.TruncateAt.END
+        clipText.setPadding(c.dp(8), 0, 0, 0)
+        pill.addView(clipText, lp(WRAP, WRAP, 0f))
+        pill.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
+        clipRow.addView(View(c), lp(0, 1, 1f))
+        clipRow.addView(pill, lp(WRAP, c.dp(34)))
+        clipRow.addView(View(c), lp(0, 1, 1f))
+        val close = c.tv("✕", 16f, th.sub)
+        close.gravity = Gravity.CENTER
+        close.setOnClickListener { onAction("clipdismiss") }
+        clipRow.addView(close, lp(c.dp(44), MATCH))
+        clipRow.visibility = View.GONE
+        addView(clipRow, LayoutParams(MATCH, MATCH))
+
         sugg.orientation = LinearLayout.HORIZONTAL
         sugg.gravity = Gravity.CENTER_VERTICAL
         addView(sugg, LayoutParams(MATCH, MATCH))
@@ -423,16 +451,27 @@ class Smartbar(
 
     fun setClip(text: String?) {
         chipText = text ?: ""
-        clipChip.text = chipText.replace('\n', ' ')
-        clipChip.visibility = if (chipText.isEmpty()) View.INVISIBLE else View.VISIBLE
+        val one = chipText.replace('\n', ' ').trim()
+        clipText.text = if (one.length > 40) one.take(40) + "…" else one
+        refreshMode()
+    }
+
+    private fun refreshMode() {
+        if (composing) return
+        val hasClip = chipText.isNotEmpty()
+        clipRow.visibility = if (hasClip) View.VISIBLE else View.GONE
+        tools.visibility = if (hasClip) View.GONE else View.VISIBLE
+        sugg.visibility = View.GONE
     }
 
     fun showSuggestions(words: List<String>) {
         if (words.isEmpty()) {
-            sugg.visibility = View.GONE
-            tools.visibility = View.VISIBLE
+            composing = false
+            refreshMode()
             return
         }
+        composing = true
+        clipRow.visibility = View.GONE
         sugg.removeAllViews()
         val order = when (words.size) {
             1 -> listOf(words[0])

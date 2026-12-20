@@ -47,6 +47,7 @@ class GinIME : InputMethodService(), KbListener {
     private var lastClip = ""
     private var lastClipTime = 0L
     private var vibrator: Vibrator? = null
+    private val clipHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { readClip() }
 
@@ -356,6 +357,10 @@ class GinIME : InputMethodService(), KbListener {
                 sendCtrl(KeyEvent.KEYCODE_Z, true)
             }
             "picker" -> getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+            "clipdismiss" -> {
+                lastClipTime = 0L
+                updateClipChip()
+            }
         }
     }
 
@@ -621,8 +626,13 @@ class GinIME : InputMethodService(), KbListener {
         }
     }
 
+    private val clipExpire = Runnable { updateClipChip() }
+
     private fun updateClipChip() {
-        val recent = lastClip.isNotEmpty() && System.currentTimeMillis() - lastClipTime < 90_000
+        val age = System.currentTimeMillis() - lastClipTime
+        val recent = lastClip.isNotEmpty() && age < 60_000
         bar?.setClip(if (recent) lastClip else null)
+        clipHandler.removeCallbacks(clipExpire)
+        if (recent) clipHandler.postDelayed(clipExpire, 60_000 - age + 100)
     }
 }
