@@ -94,7 +94,7 @@ object P {
         "l" -> 21f
         else -> 18.5f
     }
-    fun clipMax(c: Context) = s(c, "clipMax", "100").toIntOrNull() ?: 100
+
 
     fun reset(c: Context) {
         val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)

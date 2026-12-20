@@ -45,10 +45,7 @@ object ClipStore {
         val old = list.firstOrNull { it.text == text }
         list.remove(old)
         list.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis()))
-        var unpinned = 0
-        val max = P.clipMax(c)
-        val keep = list.filter { if (it.pin) true else ++unpinned <= max }
-        save(c, keep)
+        save(c, list)
     }
 
     fun togglePin(c: Context, text: String) {

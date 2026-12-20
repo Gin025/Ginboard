@@ -184,11 +184,6 @@ class SettingsActivity : AppCompatActivity() {
 
         val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
         toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
-        choice(
-            cb, tr("Giữ tối đa", "Keep up to"),
-            arrayOf(tr("50 mục", "50 items"), tr("100 mục", "100 items"), tr("200 mục", "200 items"), tr("500 mục", "500 items")),
-            arrayOf("50", "100", "200", "500"), "clipMax", "100"
-        )
         link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))
