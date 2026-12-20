@@ -203,14 +203,31 @@ object Toolbar {
 
     private fun key(samsung: Boolean) = if (samsung) "tb_1" else "tb_2"
 
+    private val ADDED_LATER = listOf("mic")
+
     fun get(c: Context, samsung: Boolean): List<String> {
         val raw = P.s(c, key(samsung), "")
         if (raw.isEmpty()) return defaults(samsung)
-        return raw.split(",").filter { it in ALL }
+        val list = raw.split(",").filter { it in ALL }.toMutableList()
+        val seenKey = key(samsung) + "_seen"
+        val seen = P.s(c, seenKey, "").split(",").filter { it.isNotEmpty() }
+        val fresh = ADDED_LATER.filter { it !in seen }
+        if (fresh.isNotEmpty()) {
+            for (a in fresh) if (a !in list) list.add(a)
+            val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+            sp.edit()
+                .putString(key(samsung), list.joinToString(","))
+                .putString(seenKey, (seen + fresh).joinToString(","))
+                .apply()
+        }
+        return list
     }
 
-    fun save(c: Context, samsung: Boolean, list: List<String>) =
+    fun save(c: Context, samsung: Boolean, list: List<String>) {
+        c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit()
+            .putString(key(samsung) + "_seen", ADDED_LATER.joinToString(",")).apply()
         P.put(c, key(samsung), if (list.isEmpty()) "none" else list.joinToString(","))
+    }
 
     fun reset(c: Context, samsung: Boolean) = P.put(c, key(samsung), "")
 
