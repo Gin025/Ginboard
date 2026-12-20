@@ -68,35 +68,58 @@ object P {
     fun clipOn(c: Context) = b(c, "clipOn", true)
     fun vi(c: Context) = b(c, "vi", true)
     fun accent(c: Context) = i(c, "accent", 0).coerceIn(0, ACCENTS.size - 1)
+    fun emojiKey(c: Context) = b(c, "emojiKey", true)
 }
 
 val ACCENTS = intArrayOf(
-    0xFF4E8BF5.toInt(), 0xFF8C7DF2.toInt(), 0xFF34C759.toInt(),
+    0xFF4CAF50.toInt(), 0xFF4E8BF5.toInt(), 0xFF8C7DF2.toInt(),
     0xFFFF9F0A.toInt(), 0xFFFF6B9A.toInt(), 0xFF32C5D2.toInt()
 )
 
 class Theme(
     val bg: Int, val key: Int, val special: Int, val pressed: Int,
-    val text: Int, val sub: Int, val accent: Int, val bar: Int, val dark: Boolean
+    val text: Int, val sub: Int, val accent: Int, val bar: Int, val dark: Boolean,
+    val popup: Int, val caps: Int, val shadow: Boolean,
+    val radius: Float, val gapH: Float, val gapV: Float, val hints: Boolean, val fontScale: Float
 ) {
     companion object {
         fun of(c: Context): Theme {
-            val mode = P.s(c, "theme", "dark")
-            val dark = when (mode) {
-                "light" -> false
-                "system" -> (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val mode = P.s(c, "theme", "floris_dark")
+            val sysDark = (c.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            val samsung = mode.startsWith("samsung")
+            val dark = when {
+                mode.endsWith("light") -> false
+                mode.endsWith("system") || mode == "system" -> sysDark
+                mode == "light" -> false
                 else -> true
             }
             val acc = ACCENTS[P.accent(c)]
-            return if (dark) {
-                Theme(
+            val radius = c.dpf(when (P.s(c, "radius", "m")) { "s" -> 3; "l" -> 14; else -> 8 })
+            val gap = P.s(c, "gap", "m")
+            val gapH = c.dpf(when (gap) { "s" -> 1.5f; "l" -> 3.5f; else -> 2.5f })
+            val gapV = c.dpf(when (gap) { "s" -> 3.5f; "l" -> 7f; else -> 5f })
+            val shadow = P.b(c, "shadow", true)
+            val hints = P.b(c, "hints", true)
+            val fs = when (P.s(c, "fontSize", "m")) { "s" -> 0.86f; "l" -> 1.14f; else -> 1f }
+            return if (samsung) {
+                if (dark) Theme(
                     0xFF151517.toInt(), 0xFF3A3A3D.toInt(), 0xFF28282B.toInt(), 0xFF56565A.toInt(),
-                    0xFFF2F2F2.toInt(), 0xFF9A9AA0.toInt(), acc, 0xFF151517.toInt(), true
+                    0xFFF2F2F2.toInt(), 0xFF9A9AA0.toInt(), acc, 0xFF151517.toInt(), true,
+                    0xFF56565A.toInt(), acc, false, radius, gapH, gapV, hints, fs
+                ) else Theme(
+                    0xFFE6E8EC.toInt(), 0xFFFFFFFF.toInt(), 0xFFC9CDD4.toInt(), 0xFFB5BAC3.toInt(),
+                    0xFF1C1C1E.toInt(), 0xFF6B6F78.toInt(), acc, 0xFFE6E8EC.toInt(), false,
+                    0xFFFFFFFF.toInt(), acc, false, radius, gapH, gapV, hints, fs
                 )
             } else {
-                Theme(
-                    0xFFE6E8EC.toInt(), 0xFFFFFFFF.toInt(), 0xFFC9CDD4.toInt(), 0xFFB5BAC3.toInt(),
-                    0xFF1C1C1E.toInt(), 0xFF6B6F78.toInt(), acc, 0xFFE6E8EC.toInt(), false
+                if (dark) Theme(
+                    0xFF212121.toInt(), 0xFF424242.toInt(), 0xFF424242.toInt(), 0xFF616161.toInt(),
+                    0xFFFFFFFF.toInt(), 0xFFA0A0A0.toInt(), acc, 0xFF212121.toInt(), true,
+                    0xFF757575.toInt(), 0xFFF57C00.toInt(), shadow, radius, gapH, gapV, hints, fs
+                ) else Theme(
+                    0xFFE0E0E0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFF5F5F5.toInt(),
+                    0xFF000000.toInt(), 0xFF5F5F5F.toInt(), acc, 0xFFE0E0E0.toInt(), false,
+                    0xFFEEEEEE.toInt(), 0xFFFF9800.toInt(), shadow, radius, gapH, gapV, hints, fs
                 )
             }
         }

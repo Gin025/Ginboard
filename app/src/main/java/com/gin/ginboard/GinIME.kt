@@ -35,6 +35,7 @@ class GinIME : InputMethodService(), KbListener {
     private var lastShiftTap = 0L
     private var vi = true
     private var noCompose = false
+    private var comma = ","
     private var lastSpaceTime = 0L
     private var lastClip = ""
     private var lastClipTime = 0L
@@ -111,8 +112,13 @@ class GinIME : InputMethodService(), KbListener {
             variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
             variation == InputType.TYPE_TEXT_VARIATION_URI
         val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
+        comma = when (variation) {
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> if (cls == InputType.TYPE_CLASS_TEXT) "@" else ","
+            InputType.TYPE_TEXT_VARIATION_URI -> if (cls == InputType.TYPE_CLASS_TEXT) "/" else ","
+            else -> ","
+        }
         showKeyboard()
-        setPage(if (numeric) Layouts.SYM1 else Layouts.LETTERS)
+        setPage(if (numeric) Layouts.NUMPAD else Layouts.LETTERS)
         shift = 0
         updateAutoCap()
         refreshLabels()
@@ -143,7 +149,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun setPage(p: Int) {
         page = p
-        kb?.rows = Layouts.build(p, P.numRow(this))
+        kb?.rows = Layouts.build(p, P.numRow(this), comma, P.emojiKey(this))
         kb?.shift = if (p == Layouts.LETTERS) shift else 0
     }
 
@@ -349,6 +355,11 @@ class GinIME : InputMethodService(), KbListener {
                 updateAutoCap()
             }
             Key.LANG -> toggleLang()
+            Key.EMOJI -> showEmoji()
+            Key.NUM -> {
+                commitComposing()
+                setPage(Layouts.NUMPAD)
+            }
         }
     }
 

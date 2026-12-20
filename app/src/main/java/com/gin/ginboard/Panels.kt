@@ -258,15 +258,34 @@ class Smartbar(
             v.setOnClickListener { onAction(act) }
             tools.addView(v, lp(c.dp(46), MATCH))
         }
-        icon(Icon.CLIP, "clip")
-        icon(Icon.EMOJI, "emoji")
+        val toggle = IconView(c, Icon.HIDE, th.text, 16f)
+        toggle.rotation = 90f
+        toggle.background = roundBg(th.key, c.dpf(16))
+        toggle.elevation = if (th.shadow) c.dpf(2) else 0f
+        tools.addView(toggle, lp(c.dp(32), c.dp(32)).apply { setMargins(c.dp(6), 0, c.dp(4), 0) })
+        val actions = LinearLayout(c)
+        actions.orientation = LinearLayout.HORIZONTAL
+        actions.gravity = Gravity.CENTER_VERTICAL
+        toggle.setOnClickListener {
+            val show = actions.visibility != View.VISIBLE
+            actions.visibility = if (show) View.VISIBLE else View.GONE
+            toggle.rotation = if (show) 90f else -90f
+        }
+        tools.addView(actions, lp(WRAP, MATCH))
+        fun act(type: Int, a: String) {
+            val v = IconView(c, type, th.text, 20f)
+            v.setOnClickListener { onAction(a) }
+            actions.addView(v, lp(c.dp(44), MATCH))
+        }
+        act(Icon.CLIP, "clip")
+        act(Icon.EMOJI, "emoji")
         langTv.gravity = Gravity.CENTER
-        langTv.background = roundBg(th.special, c.dpf(6))
+        langTv.background = roundBg(th.key, c.dpf(6))
         langTv.setOnClickListener { onAction("lang") }
-        tools.addView(langTv, lp(c.dp(40), c.dp(28)).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
+        actions.addView(langTv, lp(c.dp(40), c.dp(28)).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
         clipChip.maxLines = 1
         clipChip.ellipsize = TextUtils.TruncateAt.END
-        clipChip.background = roundBg(th.special, c.dpf(14))
+        clipChip.background = roundBg(th.key, c.dpf(14))
         clipChip.setPadding(c.dp(12), c.dp(4), c.dp(12), c.dp(4))
         clipChip.gravity = Gravity.CENTER_VERTICAL
         clipChip.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }

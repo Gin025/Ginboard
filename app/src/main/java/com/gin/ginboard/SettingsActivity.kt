@@ -98,11 +98,15 @@ class SettingsActivity : AppCompatActivity() {
         val look = section(tr("Giao diện", "Appearance"))
         choice(
             look, tr("Chủ đề", "Theme"),
-            arrayOf(tr("Tối", "Dark"), tr("Sáng", "Light"), tr("Theo máy", "Follow system")),
-            arrayOf("dark", "light", "system"), "theme", "dark"
+            arrayOf(
+                tr("Floris tối", "Floris dark"), tr("Floris sáng", "Floris light"), tr("Floris theo máy", "Floris follow system"),
+                tr("Samsung tối", "Samsung dark"), tr("Samsung sáng", "Samsung light"), tr("Samsung theo máy", "Samsung follow system")
+            ),
+            arrayOf("floris_dark", "floris_light", "floris_system", "samsung_dark", "samsung_light", "samsung_system"),
+            "theme", "floris_dark"
         )
-        val colorNames = if (Lang.en(this)) arrayOf("Blue", "Purple", "Green", "Orange", "Pink", "Teal")
-        else arrayOf("Xanh dương", "Tím", "Xanh lá", "Cam", "Hồng", "Xanh ngọc")
+        val colorNames = if (Lang.en(this)) arrayOf("Green", "Blue", "Purple", "Orange", "Pink", "Teal")
+        else arrayOf("Xanh lá", "Xanh dương", "Tím", "Cam", "Hồng", "Xanh ngọc")
         choice(look, tr("Màu nhấn", "Accent color"), colorNames, arrayOf("0", "1", "2", "3", "4", "5"), "accentS", "0") {
             P.put(this, "accent", it.toInt())
             recreate()
@@ -113,6 +117,23 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf(tr("Thấp", "Short"), tr("Vừa", "Medium"), tr("Cao", "Tall")), arrayOf("s", "m", "l"), "height", "m"
         )
         toggle(look, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
+
+        val keys = section(tr("Trình bày phím", "Key style"))
+        choice(
+            keys, tr("Bo góc phím", "Key corners"),
+            arrayOf(tr("Vuông", "Square"), tr("Vừa", "Medium"), tr("Tròn", "Round")), arrayOf("s", "m", "l"), "radius", "m"
+        )
+        choice(
+            keys, tr("Khoảng cách giữa các phím", "Key spacing"),
+            arrayOf(tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")), arrayOf("s", "m", "l"), "gap", "m"
+        )
+        choice(
+            keys, tr("Cỡ chữ trên phím", "Key label size"),
+            arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "fontSize", "m"
+        )
+        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ áp dụng cho chủ đề Floris", "Floris themes only"), "shadow", true)
+        toggle(keys, tr("Hiện ký tự phụ trên phím", "Show key hints"), tr("Số và ký hiệu nhỏ ở góc phím khi tắt hàng số", "Small numbers/symbols when the number row is off"), "hints", true)
+        toggle(keys, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), null, "emojiKey", true)
 
         val fb = section(tr("Phản hồi khi gõ", "Feedback"))
         choice(

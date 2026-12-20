@@ -24,6 +24,8 @@ class Key(
         const val ABC = -6
         const val SYM2 = -7
         const val LANG = -8
+        const val EMOJI = -9
+        const val NUM = -10
         const val SPACER = -100
     }
 }
@@ -32,6 +34,7 @@ object Layouts {
     const val LETTERS = 0
     const val SYM1 = 1
     const val SYM2 = 2
+    const val NUMPAD = 3
 
     private val ALTS = mapOf(
         "a" to "à á ả ã ạ â ă",
@@ -78,22 +81,27 @@ object Layouts {
         }.toMutableList()
     }
 
-    private fun bottom(firstLabel: String, firstCode: Int): List<Key> = listOf(
-        Key(firstLabel, firstCode, 1.45f),
-        Key(",", Key.CHAR, 1f, null, altsFor(",", null)),
-        Key("", Key.LANG, 1f, icon = Icon.GLOBE),
-        Key(" ", Key.SPACE, 4.1f),
-        Key(".", Key.CHAR, 1f, null, altsFor(".", null)),
-        Key("", Key.ENTER, 1.45f, icon = Icon.ENTER)
-    )
+    private fun bottom(firstLabel: String, firstCode: Int, comma: String, emojiKey: Boolean, third: Key): List<Key> {
+        val l = mutableListOf(
+            Key(firstLabel, firstCode, 1.5f),
+            Key(comma, Key.CHAR, 1f, null, altsFor(",", null)),
+            third
+        )
+        if (emojiKey) l.add(Key("", Key.EMOJI, 1f, icon = Icon.EMOJI))
+        l.add(Key(" ", Key.SPACE, if (emojiKey) 4f else 5f))
+        l.add(Key(".", Key.CHAR, 1f, null, altsFor(".", null)))
+        l.add(Key("", Key.ENTER, 1.5f, icon = Icon.ENTER))
+        return l
+    }
 
-    fun build(page: Int, numRow: Boolean): List<List<Key>> {
+    fun build(page: Int, numRow: Boolean, comma: String = ",", emojiKey: Boolean = true): List<List<Key>> {
         val rows = ArrayList<List<Key>>()
+        val lang = Key("", Key.LANG, 1f, icon = Icon.GLOBE)
         when (page) {
             LETTERS -> {
                 if (numRow) rows.add(row("1 2 3 4 5 6 7 8 9 0"))
                 rows.add(row("q w e r t y u i o p", if (numRow) null else "1 2 3 4 5 6 7 8 9 0"))
-                val r2 = row("a s d f g h j k l", if (numRow) null else "@ # $ _ & - + ( )")
+                val r2 = row("a s d f g h j k l", if (numRow) null else "@ # $ % & - + ( )")
                 r2.add(0, Key("", Key.SPACER, 0.5f))
                 r2.add(Key("", Key.SPACER, 0.5f))
                 rows.add(r2)
@@ -101,29 +109,36 @@ object Layouts {
                 r3.add(0, Key("", Key.SHIFT, 1.5f, icon = Icon.SHIFT))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom("!#1", Key.SYM))
+                rows.add(bottom("?123", Key.SYM, comma, emojiKey, lang))
             }
             SYM1 -> {
                 rows.add(row("1 2 3 4 5 6 7 8 9 0"))
-                rows.add(row("+ × ÷ = / _ < > [ ]"))
-                rows.add(row("! @ # $ % ^ & * ( )"))
-                val r3 = row("- ' \" : ; , ?")
-                r3.add(0, Key("1/2", Key.SYM2, 1.5f))
+                rows.add(row("@ # $ % & - + ( ) /"))
+                val r3 = row("* \" ' : ; ! ?")
+                r3.add(0, Key("=\\<", Key.SYM2, 1.5f))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC))
+                rows.add(bottom("ABC", Key.ABC, ",", emojiKey, Key("1234", Key.NUM, 1f)))
+            }
+            SYM2 -> {
+                rows.add(row("~ ` | • √ π ÷ × ¶ ∆"))
+                rows.add(row("£ ¥ € ¢ ^ ° = { } \\"))
+                val r3 = row("_ © ® ™ ✓ [ ]")
+                r3.add(0, Key("?123", Key.SYM, 1.5f))
+                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
+                rows.add(r3)
+                rows.add(bottom("ABC", Key.ABC, ",", emojiKey, Key("1234", Key.NUM, 1f)))
             }
             else -> {
-                rows.add(row("` ~ \\ | { } € £ ¥ ₫"))
-                rows.add(row("° • ○ ● □ ■ ♤ ♡ ◇ ♧"))
-                rows.add(row("☆ ▪ ¤ 《 》 ¡ ¿ © ® ™"))
-                val r3 = row("… ¶ § ✓ ∞ ≈ ≠")
-                r3.add(0, Key("2/2", Key.SYM, 1.5f))
-                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
-                rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC))
+                rows.add(listOf(k("+"), k("1"), k("2"), k("3"), k("%")))
+                rows.add(listOf(k("-"), k("4"), k("5"), k("6"), k(",")))
+                rows.add(listOf(k("*"), k("7"), k("8"), k("9"), Key("", Key.DEL, 1f, icon = Icon.DEL)))
+                rows.add(listOf(k("/"), Key("ABC", Key.ABC, 1f), k("0"), k("."), Key("", Key.ENTER, 1f, icon = Icon.ENTER)))
+                rows.add(listOf(k("("), k(")"), Key(" ", Key.SPACE, 2f), k("=")))
             }
         }
         return rows
     }
+
+    private fun k(c: String) = Key(c, Key.CHAR, 1f, null, altsFor(c, null))
 }

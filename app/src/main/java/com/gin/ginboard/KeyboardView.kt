@@ -54,9 +54,10 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private val padH = c.dpf(3)
     private val padV = c.dpf(6)
-    private val gapH = c.dpf(2.5f)
-    private val gapV = c.dpf(4f)
-    private val radius = c.dpf(7)
+    private val gapH get() = theme.gapH
+    private val gapV get() = theme.gapV
+    private val radius get() = theme.radius
+    private val shadowOff = c.dpf(1.5f)
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val iconP = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -127,6 +128,12 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         for (row in rows) for (k in row) {
             if (k.code == Key.SPACER) continue
             r.set(k.x + gapH, k.y + gapV / 2, k.x + k.kw - gapH, k.y + k.kh - gapV / 2)
+            if (theme.shadow && k !== active) {
+                fill.color = if (theme.dark) 0x66000000 else 0x33000000
+                r.offset(0f, shadowOff)
+                cv.drawRoundRect(r, radius, radius, fill)
+                r.offset(0f, -shadowOff)
+            }
             fill.color = when {
                 k === active -> theme.pressed
                 k.code == Key.ENTER -> theme.accent
@@ -149,7 +156,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                         else -> Icon.SHIFT
                     }
                 } else k.icon
-                val col = if (k.code == Key.SHIFT && shift > 0) theme.accent else fg
+                val col = when {
+                    k.code == Key.SHIFT && shift == 2 -> theme.caps
+                    k.code == Key.SHIFT && shift == 1 -> theme.accent
+                    else -> fg
+                }
                 Icon.draw(cv, type, cx, cy, context.dpf(18), col, iconP)
                 continue
             }
@@ -159,12 +170,12 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             val label = display(k)
             val big = label.length == 1 || (label.length == 2 && !label[0].isLetterOrDigit())
-            drawText(cv, label, cx, cy, if (big) 22f else 15f, fg, false)
-            if (k.hint != null) {
-                text.textSize = context.dpf(10)
+            drawText(cv, label, cx, cy, (if (big) 22f else 14f) * theme.fontScale, fg, false)
+            if (k.hint != null && theme.hints) {
+                text.textSize = 11f * resources.displayMetrics.scaledDensity
                 text.color = theme.sub
-                text.typeface = Typeface.DEFAULT
-                cv.drawText(k.hint, r.right - context.dpf(8), r.top + context.dpf(12), text)
+                text.typeface = Typeface.MONOSPACE
+                cv.drawText(k.hint, r.right - context.dpf(7), r.top + context.dpf(13), text)
             }
         }
     }
@@ -323,7 +334,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         }
         tv.text = display(k)
         tv.setTextColor(theme.text)
-        tv.background = roundBg(theme.pressed, context.dpf(10))
+        tv.background = roundBg(theme.popup, radius)
         try {
             if (win.isShowing) win.update(x, y, pw, ph) else win.showAtLocation(this, Gravity.NO_GRAVITY, x, y)
         } catch (e: Exception) {
@@ -349,7 +360,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         altX0 = vx
         val box = LinearLayout(context)
         box.orientation = LinearLayout.HORIZONTAL
-        box.background = roundBg(theme.special, context.dpf(10))
+        box.background = roundBg(theme.popup, radius)
         altCells.clear()
         for (s in items) {
             val t = TextView(context)
@@ -384,7 +395,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private fun paintAlts() {
         altCells.forEachIndexed { i, t ->
             if (i == altSel) {
-                t.background = roundBg(theme.accent, context.dpf(10))
+                t.background = roundBg(theme.accent, radius)
                 t.setTextColor(0xFFFFFFFF.toInt())
             } else {
                 t.background = null
