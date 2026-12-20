@@ -84,12 +84,12 @@ class GinIME : InputMethodService(), KbListener {
         root.setBackgroundColor(th.bg)
         val sb = Smartbar(this, th, { onBarAction(it) }, { onPick(it) })
         bar = sb
-        root.addView(sb, lp(MATCH, dp(44)))
+        root.addView(sb, lp(MATCH, dp(P.barH(this))))
         if (!P.toolbar(this)) sb.visibility = View.GONE
         val rb = buildResizeBar()
         resizeBar = rb
         rb.visibility = View.GONE
-        root.addView(rb, lp(MATCH, dp(44)))
+        root.addView(rb, lp(MATCH, dp(P.barH(this))))
 
         val k = KeyboardView(this, this)
         k.theme = th

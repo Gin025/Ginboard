@@ -84,6 +84,18 @@ object P {
     fun heightPct(c: Context) = i(c, "heightPct", 100).coerceIn(70, 150)
     fun oneHand(c: Context) = s(c, "oneHand", "off")
     fun toolbar(c: Context) = b(c, "toolbar", true)
+    fun barH(c: Context) = when (s(c, "barSize", "m")) {
+        "s" -> 34
+        "l" -> 46
+        else -> 40
+    }
+    fun barIcon(c: Context) = when (s(c, "barSize", "m")) {
+        "s" -> 16f
+        "l" -> 21f
+        else -> 18.5f
+    }
+    fun clipMax(c: Context) = s(c, "clipMax", "100").toIntOrNull() ?: 100
+    fun clipDays(c: Context) = s(c, "clipDays", "0").toIntOrNull() ?: 0
     fun reset(c: Context) {
         val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
         val clips = sp.getString("clips", null)

@@ -19,15 +19,16 @@ import org.json.JSONObject
 class ClipItem(val text: String, var pin: Boolean, val time: Long)
 
 object ClipStore {
-    private const val MAX = 40
-
     fun load(c: Context): MutableList<ClipItem> {
         val out = mutableListOf<ClipItem>()
+        val days = P.clipDays(c)
+        val cutoff = if (days > 0) System.currentTimeMillis() - days * 86_400_000L else 0L
         try {
             val a = JSONArray(P.s(c, "clips", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                out.add(ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w")))
+                val it = ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"))
+                if (it.pin || it.time >= cutoff) out.add(it)
             }
         } catch (e: Exception) {
         }
@@ -47,7 +48,8 @@ object ClipStore {
         list.remove(old)
         list.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis()))
         var unpinned = 0
-        val keep = list.filter { if (it.pin) true else ++unpinned <= MAX }
+        val max = P.clipMax(c)
+        val keep = list.filter { if (it.pin) true else ++unpinned <= max }
         save(c, keep)
     }
 
@@ -311,35 +313,47 @@ class ClipPanel(
             list.addView(t, lp(MATCH, WRAP))
             return
         }
-        if (th.samsung) {
-            val show = if (pinnedOnly) items.filter { it.pin } else items.sortedByDescending { if (it.pin) 1 else 0 }
-            if (show.isEmpty()) {
+        val pinned = items.filter { it.pin }
+        val rest = items.filter { !it.pin }.sortedByDescending { it.time }
+        if (th.samsung && pinnedOnly) {
+            if (pinned.isEmpty()) {
                 val t = context.tv(context.tr("Chưa ghim mục nào", "No pinned items"), 14f, th.sub)
                 t.gravity = Gravity.CENTER
                 t.setPadding(0, context.dp(30), 0, 0)
                 list.addView(t, lp(MATCH, WRAP))
-            } else {
-                list.addView(View(context), lp(MATCH, context.dp(4)))
-                grid(show)
-            }
+            } else grid(pinned)
             return
-        }
-        val now = System.currentTimeMillis()
-        val pinned = items.filter { it.pin }
-        val rest = items.filter { !it.pin }
-        val recent = rest.filter { now - it.time < 10 * 60_000L }.take(4).ifEmpty { rest.take(2) }
-        val other = rest.filter { it !in recent }
-        if (recent.isNotEmpty()) {
-            label(context.tr("GẦN ĐÂY", "RECENT"))
-            grid(recent)
         }
         if (pinned.isNotEmpty()) {
             label(context.tr("ĐÃ GHIM", "PINNED"))
             grid(pinned)
         }
-        if (other.isNotEmpty()) {
-            label(context.tr("KHÁC", "OTHER"))
-            grid(other)
+        val today = java.util.Calendar.getInstance()
+        fun dayKey(t: Long): Int {
+            val c = java.util.Calendar.getInstance()
+            c.timeInMillis = t
+            return c.get(java.util.Calendar.YEAR) * 1000 + c.get(java.util.Calendar.DAY_OF_YEAR)
+        }
+        val todayKey = dayKey(today.timeInMillis)
+        val yest = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, -1) }
+        val yestKey = dayKey(yest.timeInMillis)
+        val groups = LinkedHashMap<Int, MutableList<ClipItem>>()
+        for (it in rest) groups.getOrPut(dayKey(it.time)) { mutableListOf() }.add(it)
+        for ((k, g) in groups) {
+            val title = when (k) {
+                todayKey -> context.tr("HÔM NAY", "TODAY")
+                yestKey -> context.tr("HÔM QUA", "YESTERDAY")
+                else -> {
+                    val c = java.util.Calendar.getInstance()
+                    c.timeInMillis = g[0].time
+                    val d = c.get(java.util.Calendar.DAY_OF_MONTH)
+                    val m = c.get(java.util.Calendar.MONTH) + 1
+                    val y = c.get(java.util.Calendar.YEAR)
+                    if (Lang.en(context)) "$m/$d/$y" else "$d/$m/$y"
+                }
+            }
+            label(title)
+            grid(g)
         }
         val hint = context.tv(context.tr("Nhấn giữ một mục để ghim hoặc xóa", "Long-press an item to pin or delete"), 12f, th.sub)
         hint.gravity = Gravity.CENTER
@@ -379,7 +393,7 @@ class Smartbar(
         clipChip.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
         val iconCol = if (th.samsung) th.sub else th.text
         fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
-            val v = IconView(c, type, iconCol, if (th.samsung) 21f else 19f)
+            val v = IconView(c, type, iconCol, P.barIcon(c))
             v.tag = act
             barIcons.add(v)
             v.setOnClickListener { onAction(act) }
