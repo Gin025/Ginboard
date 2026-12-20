@@ -99,7 +99,7 @@ class SettingsActivity : AppCompatActivity() {
         toggle(look, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
         choice(
             look, tr("Phong cách", "Style"),
-            arrayOf(tr("Samsung", "Samsung"), tr("FlorisBoard", "FlorisBoard")),
+            arrayOf(tr("Phong cách 1", "Style 1"), tr("Phong cách 2", "Style 2")),
             arrayOf("samsung", "floris"), "style", P.style(this)
         )
         choice(
@@ -127,7 +127,7 @@ class SettingsActivity : AppCompatActivity() {
         val layout = section(tr("Bố cục", "Layout"))
         toggle(layout, tr("Hàng số", "Number row"), null, "numRow", true)
         toggle(layout, tr("Ký tự phụ trên phím", "Alternative characters"), tr("Ký hiệu nhỏ ở góc phím, nhấn giữ để nhập", "Small symbols on keys, long-press to type"), "hints", true)
-        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với phong cách FlorisBoard", "FlorisBoard style only"), "emojiKey", true)
+        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với phong cách 2", "Style 2 only"), "emojiKey", true)
 
         val keys = section(tr("Trình bày phím", "Key style"))
         choice(
@@ -140,7 +140,8 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf(tr("Theo phong cách", "Match style"), tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")),
             arrayOf("auto", "s", "m", "l"), "gap", "auto"
         )
-        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách FlorisBoard", "FlorisBoard style only"), "shadow", true)
+        toggle(keys, tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)"), tr("Tắt để phím chỉ có chữ như mặc định", "Off: labels only, like default"), "keyBoxes1", false)
+        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách 2", "Style 2 only"), "shadow", true)
 
         val fb = section(tr("Vuốt, chạm và phản hồi", "Swipe, touch and feedback"))
         choice(

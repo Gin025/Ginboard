@@ -106,7 +106,9 @@ class Theme(
     val border: Int = 0,
     val samsung: Boolean = false,
     val enterColored: Boolean = true,
-    val select: Int = accent
+    val select: Int = accent,
+    val keyBoxes: Boolean = true,
+    val clipCard: Int = key
 ) {
     companion object {
         fun of(c: Context): Theme {
@@ -160,16 +162,17 @@ class Theme(
             }
             return if (samsung) {
                 val sel = if (P.i(c, "accent", -1) < 0) 0xFF3E91FF.toInt() else acc
+                val boxes = P.b(c, "keyBoxes1", false)
                 if (dark) Theme(
-                    0xFF161616.toInt(), 0xFF2C2C2C.toInt(), 0xFF2C2C2C.toInt(), 0xFF4A4A4A.toInt(),
-                    0xFFF5F5F5.toInt(), 0xFF8C8C8C.toInt(), sel, 0xFF161616.toInt(), true,
-                    0xFF3A3A3A.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
-                    true, false, sel
+                    0xFF1A1A1A.toInt(), 0xFF2E2E2E.toInt(), 0xFF2E2E2E.toInt(), 0xFF3C3C3C.toInt(),
+                    0xFFF2F2F2.toInt(), 0xFF8C8C8C.toInt(), sel, 0xFF1A1A1A.toInt(), true,
+                    0xFF333333.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
+                    true, false, sel, boxes, 0xFF1E2133.toInt()
                 ) else Theme(
-                    0xFFF0F0F0.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFD6D6D6.toInt(),
-                    0xFF1A1A1A.toInt(), 0xFF7A7A7A.toInt(), sel, 0xFFF0F0F0.toInt(), false,
+                    0xFFF2F2F2.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFFFFF.toInt(), 0xFFDADADA.toInt(),
+                    0xFF1A1A1A.toInt(), 0xFF7A7A7A.toInt(), sel, 0xFFF2F2F2.toInt(), false,
                     0xFFFFFFFF.toInt(), sel, false, radius, gapH, gapV, hints, fs, 0,
-                    true, false, sel
+                    true, false, sel, boxes, 0xFFE3E7F5.toInt()
                 )
             } else {
                 if (dark) Theme(
@@ -242,6 +245,8 @@ object Icon {
     const val UNDO = 22
     const val REDO = 23
     const val BACK = 24
+    const val TRASH = 25
+    const val KEYBOARD = 26
 
     private val path = Path()
     private val rect = RectF()
@@ -401,6 +406,23 @@ object Icon {
                 val ay = cy - h * 0.2f
                 cv.drawLine(ax, ay, ax - dir * h * 0.05f, ay - h * 0.45f, p)
                 cv.drawLine(ax, ay, ax + dir * h * 0.42f, ay - h * 0.1f, p)
+            }
+            TRASH -> {
+                cv.drawLine(cx - h * 0.8f, cy - h * 0.55f, cx + h * 0.8f, cy - h * 0.55f, p)
+                cv.drawLine(cx - h * 0.25f, cy - h * 0.8f, cx + h * 0.25f, cy - h * 0.8f, p)
+                path.moveTo(cx - h * 0.6f, cy - h * 0.55f)
+                path.lineTo(cx - h * 0.45f, cy + h * 0.85f)
+                path.lineTo(cx + h * 0.45f, cy + h * 0.85f)
+                path.lineTo(cx + h * 0.6f, cy - h * 0.55f)
+                cv.drawPath(path, p)
+            }
+            KEYBOARD -> {
+                rect.set(cx - h, cy - h * 0.65f, cx + h, cy + h * 0.65f)
+                cv.drawRoundRect(rect, s * 0.08f, s * 0.08f, p)
+                p.style = Paint.Style.FILL
+                for (i in 0..3) cv.drawCircle(cx - h * 0.6f + i * h * 0.4f, cy - h * 0.2f, s * 0.04f, p)
+                p.style = Paint.Style.STROKE
+                cv.drawLine(cx - h * 0.4f, cy + h * 0.3f, cx + h * 0.4f, cy + h * 0.3f, p)
             }
             BACK -> {
                 path.moveTo(cx + h * 0.3f, cy - h * 0.7f)

@@ -141,7 +141,8 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         for (row in rows) for (k in row) {
             if (k.code == Key.SPACER) continue
             r.set(k.x + gapH, k.y + gapV / 2, k.x + k.kw - gapH, k.y + k.kh - gapV / 2)
-            if (theme.shadow && k !== active) {
+            val boxed = theme.keyBoxes || k.code == Key.SPACE || k === active
+            if (theme.shadow && k !== active && boxed) {
                 fill.color = if (theme.dark) 0x66000000 else 0x33000000
                 r.offset(0f, shadowOff)
                 cv.drawRoundRect(r, radius, radius, fill)
@@ -154,7 +155,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 k.special -> theme.special
                 else -> theme.key
             }
-            cv.drawRoundRect(r, radius, radius, fill)
+            if (boxed) cv.drawRoundRect(r, radius, radius, fill)
             if (theme.border != 0) {
                 border.color = theme.border
                 cv.drawRoundRect(r, radius, radius, border)
@@ -164,10 +165,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             val fg = when {
                 k.code == Key.ENTER && theme.border != 0 -> 0xFF000000.toInt()
                 k.code == Key.ENTER && theme.enterColored -> 0xFFFFFFFF.toInt()
+                k.code == Key.ENTER && !theme.keyBoxes && (enterLabel != null || enterIcon != Icon.ENTER) -> theme.select
                 else -> theme.text
             }
             if (k.code == Key.ENTER && enterLabel != null) {
-                drawText(cv, enterLabel!!, cx, cy, 14f, fg, true)
+                drawText(cv, enterLabel!!, cx, cy, 14f * theme.fontScale, fg, false)
                 continue
             }
             if (k.icon != 0) {
@@ -180,9 +182,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 } else if (k.code == Key.ENTER) enterIcon else k.icon
                 val col = when {
                     k.code == Key.SHIFT && shift == 2 -> theme.caps
+                    k.code == Key.SHIFT && shift == 1 && theme.samsung -> theme.select
                     else -> fg
                 }
-                Icon.draw(cv, type, cx, cy, context.dpf(18), col, iconP)
+                val drawType = if (theme.samsung && k.code == Key.SHIFT && type == Icon.SHIFT_ON) Icon.SHIFT else type
+                Icon.draw(cv, drawType, cx, cy, context.dpf(18), col, iconP)
                 continue
             }
             if (k.code == Key.SPACE) {

@@ -249,7 +249,12 @@ class GinIME : InputMethodService(), KbListener {
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-        k.enterLabel = null
+        k.enterLabel = if (noEnter || !th.samsung) null else when (action) {
+            EditorInfo.IME_ACTION_DONE -> tr("H.tất", "Done")
+            EditorInfo.IME_ACTION_NEXT -> tr("Tiếp", "Next")
+            EditorInfo.IME_ACTION_GO -> tr("Đi", "Go")
+            else -> null
+        }
         k.enterIcon = if (noEnter) Icon.ENTER else when (action) {
             EditorInfo.IME_ACTION_GO, EditorInfo.IME_ACTION_NEXT -> Icon.NEXT
             EditorInfo.IME_ACTION_SEARCH -> Icon.SEARCH
@@ -334,6 +339,7 @@ class GinIME : InputMethodService(), KbListener {
             "style" -> {
                 P.put(this, "style", if (th.samsung) "floris" else "samsung")
                 rebuild()
+                toast(if (th.samsung) tr("Phong cách 1", "Style 1") else tr("Phong cách 2", "Style 2"))
             }
             "settings" -> {
                 commitComposing()

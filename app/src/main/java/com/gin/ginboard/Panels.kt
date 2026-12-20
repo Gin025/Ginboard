@@ -168,6 +168,7 @@ class ClipPanel(
 ) : LinearLayout(c) {
     private val list = LinearLayout(c)
     private var openCard: String? = null
+    private var pinnedOnly = false
 
     init {
         orientation = VERTICAL
@@ -175,17 +176,41 @@ class ClipPanel(
         val head = LinearLayout(c)
         head.orientation = HORIZONTAL
         head.gravity = Gravity.CENTER_VERTICAL
-        val back = IconView(c, Icon.BACK, th.text, 18f)
-        back.setOnClickListener { onAbc() }
-        head.addView(back, lp(c.dp(44), MATCH))
-        head.addView(c.tv(c.tr("Bộ nhớ tạm", "Clipboard"), 17f, th.text), lp(0, WRAP, 1f))
-        val clear = c.tv(c.tr("Xóa", "Clear"), 14f, th.sub, true)
-        clear.setPadding(c.dp(14), c.dp(8), c.dp(14), c.dp(8))
-        clear.setOnClickListener {
-            ClipStore.clearUnpinned(context)
-            refresh()
+        if (th.samsung) {
+            val kbIcon = IconView(c, Icon.KEYBOARD, th.sub, 18f)
+            kbIcon.setOnClickListener { onAbc() }
+            head.addView(kbIcon, lp(c.dp(46), MATCH))
+            val bar = View(c)
+            bar.setBackgroundColor(th.sub)
+            head.addView(bar, lp(c.dp(1), c.dp(18)))
+            head.addView(c.tv("  " + c.tr("Bộ nhớ tạm", "Clipboard"), 16f, th.text), lp(0, WRAP, 1f))
+            val pinBtn = IconView(c, Icon.PIN, th.text, 18f)
+            pinBtn.setOnClickListener {
+                pinnedOnly = !pinnedOnly
+                pinBtn.color = if (pinnedOnly) th.select else th.text
+                pinBtn.invalidate()
+                refresh()
+            }
+            head.addView(pinBtn, lp(c.dp(44), MATCH))
+            val trash = IconView(c, Icon.TRASH, th.text, 18f)
+            trash.setOnClickListener {
+                ClipStore.clearUnpinned(context)
+                refresh()
+            }
+            head.addView(trash, lp(c.dp(44), MATCH))
+        } else {
+            val back = IconView(c, Icon.BACK, th.text, 18f)
+            back.setOnClickListener { onAbc() }
+            head.addView(back, lp(c.dp(44), MATCH))
+            head.addView(c.tv(c.tr("Bộ nhớ tạm", "Clipboard"), 17f, th.text), lp(0, WRAP, 1f))
+            val clear = c.tv(c.tr("Xóa", "Clear"), 14f, th.sub, true)
+            clear.setPadding(c.dp(14), c.dp(8), c.dp(14), c.dp(8))
+            clear.setOnClickListener {
+                ClipStore.clearUnpinned(context)
+                refresh()
+            }
+            head.addView(clear)
         }
-        head.addView(clear)
         addView(head, lp(MATCH, c.dp(44)))
         list.orientation = VERTICAL
         list.setPadding(c.dp(8), 0, c.dp(8), c.dp(8))
@@ -212,23 +237,26 @@ class ClipPanel(
     }
 
     private fun grid(items: List<ClipItem>) {
+        val cols = if (th.samsung) 3 else 2
         var row: LinearLayout? = null
         items.forEachIndexed { i, item ->
-            if (i % 2 == 0) {
+            if (i % cols == 0) {
                 val r = LinearLayout(context)
                 r.orientation = HORIZONTAL
                 list.addView(r, lp(MATCH, WRAP))
                 row = r
             }
-            row?.addView(card(item), lp(0, WRAP, 1f).apply { setMargins(context.dp(3), context.dp(3), context.dp(3), context.dp(3)) })
+            val h = if (th.samsung) context.dp(118) else WRAP
+            row?.addView(card(item), lp(0, h, 1f).apply { setMargins(context.dp(3), context.dp(3), context.dp(3), context.dp(3)) })
         }
-        if (items.size % 2 == 1) row?.addView(View(context), lp(0, 1, 1f))
+        val rem = items.size % cols
+        if (rem != 0) repeat(cols - rem) { row?.addView(View(context), lp(0, 1, 1f)) }
     }
 
     private fun card(item: ClipItem): View {
         val box = LinearLayout(context)
         box.orientation = VERTICAL
-        box.background = roundBg(th.key, th.radius + context.dpf(2))
+        box.background = roundBg(if (th.samsung) th.clipCard else th.key, th.radius + context.dpf(2))
         box.setPadding(context.dp(12), context.dp(9), context.dp(12), context.dp(9))
         val k = kind(item.text)
         if (k != null || item.pin) {
@@ -236,7 +264,7 @@ class ClipPanel(
             box.addView(top)
         }
         val t = context.tv(item.text, 14f, th.text)
-        t.maxLines = 3
+        t.maxLines = if (th.samsung) 5 else 3
         t.ellipsize = TextUtils.TruncateAt.END
         box.addView(t)
         if (openCard == item.text) {
@@ -281,6 +309,19 @@ class ClipPanel(
             t.gravity = Gravity.CENTER
             t.setPadding(0, context.dp(30), 0, 0)
             list.addView(t, lp(MATCH, WRAP))
+            return
+        }
+        if (th.samsung) {
+            val show = if (pinnedOnly) items.filter { it.pin } else items.sortedByDescending { if (it.pin) 1 else 0 }
+            if (show.isEmpty()) {
+                val t = context.tv(context.tr("Chưa ghim mục nào", "No pinned items"), 14f, th.sub)
+                t.gravity = Gravity.CENTER
+                t.setPadding(0, context.dp(30), 0, 0)
+                list.addView(t, lp(MATCH, WRAP))
+            } else {
+                list.addView(View(context), lp(MATCH, context.dp(4)))
+                grid(show)
+            }
             return
         }
         val now = System.currentTimeMillis()
@@ -432,7 +473,7 @@ class ToolsPanel(
             Triple(Icon.EDIT, c.tr("Sửa văn bản", "Text editing"), "edit"),
             Triple(Icon.GLOBE, if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English"), "lang"),
             Triple(Icon.THEME, c.tr("Đổi sáng / tối", "Light / dark"), "theme"),
-            Triple(Icon.RESIZE, if (th.samsung) c.tr("Đổi sang kiểu Floris", "Switch to Floris style") else c.tr("Đổi sang kiểu Samsung", "Switch to Samsung style"), "style"),
+            Triple(Icon.THEME, if (th.samsung) c.tr("Đổi sang phong cách 2", "Switch to style 2") else c.tr("Đổi sang phong cách 1", "Switch to style 1"), "style"),
             Triple(Icon.GLOBE, c.tr("Chọn bàn phím khác", "Switch keyboard app"), "picker"),
             Triple(Icon.EMOJI, "Emoji", "emoji"),
             Triple(Icon.CLIP, c.tr("Bộ nhớ tạm", "Clipboard"), "clip"),
