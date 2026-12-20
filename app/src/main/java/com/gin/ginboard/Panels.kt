@@ -513,7 +513,8 @@ class ToolsPanel(
             Triple(Icon.GLOBE, c.tr("Chọn bàn phím khác", "Switch keyboard app"), "picker"),
             Triple(Icon.EMOJI, "Emoji", "emoji"),
             Triple(Icon.CLIP, c.tr("Bộ nhớ tạm", "Clipboard"), "clip"),
-            Triple(Icon.SETTINGS, c.tr("Cài đặt", "Settings"), "settings")
+            Triple(Icon.SETTINGS, c.tr("Cài đặt", "Settings"), "settings"),
+            Triple(-1, c.tr("Tùy chỉnh thanh công cụ", "Customize toolbar"), "customize")
         )
         var line: LinearLayout? = null
         items.forEachIndexed { i, it ->
@@ -526,8 +527,16 @@ class ToolsPanel(
             val tile = LinearLayout(c)
             tile.orientation = VERTICAL
             tile.gravity = Gravity.CENTER
-            val ic = IconView(c, it.first, th.text, 22f)
-            ic.background = roundBg(th.key, c.dpf(26))
+            val ic: View = if (it.first == -1) {
+                c.centerText("+", 26f, th.text).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.OVAL
+                        setStroke(c.dp(2), th.sub)
+                    }
+                }
+            } else {
+                IconView(c, it.first, th.text, 22f).apply { background = roundBg(th.key, c.dpf(26)) }
+            }
             tile.addView(ic, lp(c.dp(52), c.dp(52)))
             val t = c.tv(it.second, 12f, th.text)
             t.gravity = Gravity.CENTER
@@ -535,6 +544,14 @@ class ToolsPanel(
             tile.addView(t, lp(MATCH, WRAP).apply { topMargin = c.dp(4) })
             tile.setOnClickListener { _ -> onAction(it.third) }
             ic.setOnClickListener { _ -> onAction(it.third) }
+            tile.setOnLongClickListener { _ ->
+                onAction("customize")
+                true
+            }
+            ic.setOnLongClickListener { _ ->
+                onAction("customize")
+                true
+            }
             line?.addView(tile, lp(0, MATCH, 1f))
         }
         val back = c.tv("ABC", 14f, th.text, true)
