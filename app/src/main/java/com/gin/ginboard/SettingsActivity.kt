@@ -189,11 +189,6 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf(tr("50 mục", "50 items"), tr("100 mục", "100 items"), tr("200 mục", "200 items"), tr("500 mục", "500 items")),
             arrayOf("50", "100", "200", "500"), "clipMax", "100"
         )
-        choice(
-            cb, tr("Tự xóa mục cũ", "Auto-delete old items"),
-            arrayOf(tr("Không tự xóa", "Never"), tr("Sau 1 ngày", "After 1 day"), tr("Sau 7 ngày", "After 7 days"), tr("Sau 30 ngày", "After 30 days")),
-            arrayOf("0", "1", "7", "30"), "clipDays", "0"
-        )
         link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))

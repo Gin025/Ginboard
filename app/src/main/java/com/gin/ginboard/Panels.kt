@@ -21,14 +21,12 @@ class ClipItem(val text: String, var pin: Boolean, val time: Long)
 object ClipStore {
     fun load(c: Context): MutableList<ClipItem> {
         val out = mutableListOf<ClipItem>()
-        val days = P.clipDays(c)
-        val cutoff = if (days > 0) System.currentTimeMillis() - days * 86_400_000L else 0L
         try {
             val a = JSONArray(P.s(c, "clips", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
                 val it = ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"))
-                if (it.pin || it.time >= cutoff) out.add(it)
+                out.add(it)
             }
         } catch (e: Exception) {
         }
