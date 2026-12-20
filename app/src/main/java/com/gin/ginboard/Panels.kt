@@ -245,7 +245,6 @@ class Smartbar(
 ) : FrameLayout(c) {
     private val tools = LinearLayout(c)
     private val sugg = LinearLayout(c)
-    private val langTv = c.tv("VI", 13f, th.text, true)
     private val clipChip = c.tv("", 13f, th.text)
     private var chipText = ""
 
@@ -253,45 +252,24 @@ class Smartbar(
         setBackgroundColor(th.bar)
         tools.orientation = LinearLayout.HORIZONTAL
         tools.gravity = Gravity.CENTER_VERTICAL
-        fun icon(type: Int, act: String) {
-            val v = IconView(c, type, th.text, 20f)
+        fun icon(type: Int, act: String, w: Int = 46) {
+            val v = IconView(c, type, th.sub, 20f)
             v.setOnClickListener { onAction(act) }
-            tools.addView(v, lp(c.dp(46), MATCH))
+            tools.addView(v, lp(c.dp(w), MATCH))
         }
-        val toggle = IconView(c, Icon.HIDE, th.text, 16f)
-        toggle.rotation = 90f
-        toggle.background = roundBg(th.key, c.dpf(16))
-        toggle.elevation = if (th.shadow) c.dpf(2) else 0f
-        tools.addView(toggle, lp(c.dp(32), c.dp(32)).apply { setMargins(c.dp(6), 0, c.dp(4), 0) })
-        val actions = LinearLayout(c)
-        actions.orientation = LinearLayout.HORIZONTAL
-        actions.gravity = Gravity.CENTER_VERTICAL
-        toggle.setOnClickListener {
-            val show = actions.visibility != View.VISIBLE
-            actions.visibility = if (show) View.VISIBLE else View.GONE
-            toggle.rotation = if (show) 90f else -90f
-        }
-        tools.addView(actions, lp(WRAP, MATCH))
-        fun act(type: Int, a: String) {
-            val v = IconView(c, type, th.text, 20f)
-            v.setOnClickListener { onAction(a) }
-            actions.addView(v, lp(c.dp(44), MATCH))
-        }
-        act(Icon.CLIP, "clip")
-        act(Icon.EMOJI, "emoji")
-        langTv.gravity = Gravity.CENTER
-        langTv.background = roundBg(th.key, c.dpf(6))
-        langTv.setOnClickListener { onAction("lang") }
-        actions.addView(langTv, lp(c.dp(40), c.dp(28)).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
+        icon(Icon.EMOJI, "emoji")
+        icon(Icon.CLIP, "clip")
+        icon(Icon.EDIT, "edit")
+        icon(Icon.SETTINGS, "settings")
+        icon(Icon.MORE, "more")
         clipChip.maxLines = 1
         clipChip.ellipsize = TextUtils.TruncateAt.END
         clipChip.background = roundBg(th.key, c.dpf(14))
         clipChip.setPadding(c.dp(12), c.dp(4), c.dp(12), c.dp(4))
         clipChip.gravity = Gravity.CENTER_VERTICAL
         clipChip.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
-        tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(6), 0, c.dp(6), 0) })
-        icon(Icon.SETTINGS, "settings")
-        icon(Icon.HIDE, "hide")
+        tools.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(4), 0) })
+        icon(Icon.HIDE, "hide", 44)
         addView(tools, LayoutParams(MATCH, MATCH))
 
         sugg.orientation = LinearLayout.HORIZONTAL
@@ -300,9 +278,7 @@ class Smartbar(
         sugg.visibility = View.GONE
     }
 
-    fun setLang(vi: Boolean) {
-        langTv.text = if (vi) "VI" else "EN"
-    }
+    fun setLang(vi: Boolean) {}
 
     fun setClip(text: String?) {
         chipText = text ?: ""
@@ -325,7 +301,7 @@ class Smartbar(
         order.forEachIndexed { i, w ->
             if (i > 0) {
                 val sep = View(context)
-                sep.setBackgroundColor(th.special)
+                sep.setBackgroundColor(th.sub and 0x55FFFFFF)
                 sugg.addView(sep, lp(context.dp(1), context.dp(20)))
             }
             val t = context.tv(w, 16f, th.text, w == words[0])
@@ -338,5 +314,127 @@ class Smartbar(
         }
         tools.visibility = View.GONE
         sugg.visibility = View.VISIBLE
+    }
+}
+
+class ToolsPanel(
+    c: Context,
+    private val th: Theme,
+    vi: Boolean,
+    private val onAction: (String) -> Unit
+) : LinearLayout(c) {
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(th.bg)
+        setPadding(c.dp(8), c.dp(10), c.dp(8), c.dp(8))
+        val items = listOf(
+            Triple(Icon.ONEHAND, c.tr("Bàn phím một tay", "One-handed"), "onehand"),
+            Triple(Icon.RESIZE, c.tr("Kích cỡ bàn phím", "Keyboard size"), "resize"),
+            Triple(Icon.EDIT, c.tr("Sửa văn bản", "Text editing"), "edit"),
+            Triple(Icon.GLOBE, if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English"), "lang"),
+            Triple(Icon.THEME, c.tr("Đổi sáng / tối", "Light / dark"), "theme"),
+            Triple(Icon.EMOJI, "Emoji", "emoji"),
+            Triple(Icon.CLIP, c.tr("Bộ nhớ tạm", "Clipboard"), "clip"),
+            Triple(Icon.SETTINGS, c.tr("Cài đặt", "Settings"), "settings")
+        )
+        var line: LinearLayout? = null
+        items.forEachIndexed { i, it ->
+            if (i % 4 == 0) {
+                line = LinearLayout(c).also { l ->
+                    l.orientation = HORIZONTAL
+                    addView(l, lp(MATCH, 0, 1f))
+                }
+            }
+            val tile = LinearLayout(c)
+            tile.orientation = VERTICAL
+            tile.gravity = Gravity.CENTER
+            val ic = IconView(c, it.first, th.text, 22f)
+            ic.background = roundBg(th.key, c.dpf(26))
+            tile.addView(ic, lp(c.dp(52), c.dp(52)))
+            val t = c.tv(it.second, 12f, th.text)
+            t.gravity = Gravity.CENTER
+            t.maxLines = 2
+            tile.addView(t, lp(MATCH, WRAP).apply { topMargin = c.dp(4) })
+            tile.setOnClickListener { _ -> onAction(it.third) }
+            ic.setOnClickListener { _ -> onAction(it.third) }
+            line?.addView(tile, lp(0, MATCH, 1f))
+        }
+        val back = c.tv("ABC", 14f, th.text, true)
+        back.gravity = Gravity.CENTER
+        back.background = roundBg(th.key, c.dpf(8))
+        back.setOnClickListener { onAction("abc") }
+        addView(back, lp(c.dp(72), c.dp(36)).apply { gravity = Gravity.START })
+    }
+}
+
+class EditPanel(
+    c: Context,
+    private val th: Theme,
+    private val onEdit: (String) -> Unit
+) : LinearLayout(c) {
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private var selecting = false
+    private lateinit var selBtn: TextView
+
+    init {
+        orientation = VERTICAL
+        setBackgroundColor(th.bg)
+        setPadding(c.dp(6), c.dp(6), c.dp(6), c.dp(6))
+        val rows = listOf(
+            listOf("home" to c.tr("Đầu dòng", "Home"), "up" to "▲", "end" to c.tr("Cuối dòng", "End")),
+            listOf("left" to "◀", "select" to c.tr("Chọn", "Select"), "right" to "▶"),
+            listOf("selectall" to c.tr("Chọn tất cả", "Select all"), "down" to "▼", "delete" to c.tr("Xóa", "Delete")),
+            listOf("cut" to c.tr("Cắt", "Cut"), "copy" to c.tr("Sao chép", "Copy"), "paste" to c.tr("Dán", "Paste"), "abc" to "ABC")
+        )
+        for (r in rows) {
+            val line = LinearLayout(c)
+            line.orientation = HORIZONTAL
+            for ((act, label) in r) {
+                val b = c.tv(label, if (label.length == 1) 20f else 14f, th.text, act == "abc")
+                b.gravity = Gravity.CENTER
+                b.background = roundBg(if (act == "abc") th.special else th.key, th.radius)
+                if (act == "select") selBtn = b
+                val repeatable = act in setOf("up", "down", "left", "right", "delete")
+                if (repeatable) {
+                    val rep = object : Runnable {
+                        override fun run() {
+                            fire(act)
+                            h.postDelayed(this, 70)
+                        }
+                    }
+                    b.setOnTouchListener { v, e ->
+                        when (e.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                v.isPressed = true
+                                fire(act)
+                                h.postDelayed(rep, 400)
+                            }
+                            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                                v.isPressed = false
+                                h.removeCallbacks(rep)
+                            }
+                        }
+                        true
+                    }
+                } else {
+                    b.setOnClickListener { fire(act) }
+                }
+                line.addView(b, lp(0, MATCH, 1f).apply { setMargins(c.dp(3), c.dp(3), c.dp(3), c.dp(3)) })
+            }
+            addView(line, lp(MATCH, 0, 1f))
+        }
+    }
+
+    private fun fire(act: String) {
+        if (act == "select") {
+            selecting = !selecting
+            selBtn.background = roundBg(if (selecting) th.accent else th.key, th.radius)
+            return
+        }
+        onEdit(if (selecting && act in setOf("up", "down", "left", "right", "home", "end")) "sel_$act" else act)
+        if (act in setOf("cut", "copy", "paste", "selectall", "delete") && selecting) {
+            selecting = false
+            selBtn.background = roundBg(th.key, th.radius)
+        }
     }
 }

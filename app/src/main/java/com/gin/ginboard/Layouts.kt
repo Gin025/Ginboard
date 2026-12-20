@@ -37,17 +37,18 @@ object Layouts {
     const val NUMPAD = 3
 
     private val ALTS = mapOf(
-        "a" to "à á ả ã ạ â ă",
-        "e" to "è é ẻ ẽ ẹ ê",
+        "a" to "à á ả ã ạ ă ằ ắ ẳ ẵ ặ â ầ ấ ẩ ẫ ậ",
+        "e" to "è é ẻ ẽ ẹ ê ề ế ể ễ ệ",
         "i" to "ì í ỉ ĩ ị",
-        "o" to "ò ó ỏ õ ọ ô ơ",
-        "u" to "ù ú ủ ũ ụ ư",
+        "o" to "ò ó ỏ õ ọ ô ồ ố ổ ỗ ộ ơ ờ ớ ở ỡ ợ",
+        "u" to "ù ú ủ ũ ụ ư ừ ứ ử ữ ự",
         "y" to "ỳ ý ỷ ỹ ỵ",
         "d" to "đ",
         "c" to "ç",
         "n" to "ñ",
         "s" to "ß $",
         "." to ", ? ! ' \" : ; - …",
+        "!" to "? , ' \" : ; - … ¡",
         "," to "; : ' \"",
         "1" to "¹ ½ ⅓ ¼",
         "2" to "² ⅔",
@@ -81,12 +82,22 @@ object Layouts {
         }.toMutableList()
     }
 
-    private fun bottom(firstLabel: String, firstCode: Int, comma: String, emojiKey: Boolean, third: Key): List<Key> {
+    private fun bottom(firstLabel: String, firstCode: Int, comma: String, style: String, emojiKey: Boolean, third: Key?): List<Key> {
+        if (style == "samsung") {
+            val punct = if (comma != ",") comma else "!"
+            return listOf(
+                Key(firstLabel, firstCode, 1.5f),
+                Key(punct, Key.CHAR, 1f, null, altsFor(if (punct == "!") "!" else ",", null)),
+                Key(" ", Key.SPACE, 5f),
+                Key(".", Key.CHAR, 1f, null, altsFor(".", null)),
+                Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
+            )
+        }
         val l = mutableListOf(
             Key(firstLabel, firstCode, 1.5f),
-            Key(comma, Key.CHAR, 1f, null, altsFor(",", null)),
-            third
+            Key(comma, Key.CHAR, 1f, null, altsFor(",", null))
         )
+        if (third != null) l.add(third)
         if (emojiKey) l.add(Key("", Key.EMOJI, 1f, icon = Icon.EMOJI))
         l.add(Key(" ", Key.SPACE, if (emojiKey) 4f else 5f))
         l.add(Key(".", Key.CHAR, 1f, null, altsFor(".", null)))
@@ -94,22 +105,31 @@ object Layouts {
         return l
     }
 
-    fun build(page: Int, numRow: Boolean, comma: String = ",", emojiKey: Boolean = true): List<List<Key>> {
+    const val HINT1 = "+ × ÷ = / _ < > [ ]"
+    const val HINT2 = "! @ # $ % ^ & * ("
+    const val HINT3 = "- ' \" : ; , ?"
+
+    fun build(
+        page: Int, numRow: Boolean, comma: String = ",", emojiKey: Boolean = true,
+        style: String = "samsung", hints: Boolean = true
+    ): List<List<Key>> {
         val rows = ArrayList<List<Key>>()
         val lang = Key("", Key.LANG, 1f, icon = Icon.GLOBE)
+        val symLabel = if (style == "samsung") "!#1" else "?123"
         when (page) {
             LETTERS -> {
                 if (numRow) rows.add(row("1 2 3 4 5 6 7 8 9 0"))
-                rows.add(row("q w e r t y u i o p", if (numRow) null else "1 2 3 4 5 6 7 8 9 0"))
-                val r2 = row("a s d f g h j k l", if (numRow) null else "@ # $ % & - + ( )")
+                val h1 = if (!numRow) "1 2 3 4 5 6 7 8 9 0" else if (hints) HINT1 else null
+                rows.add(row("q w e r t y u i o p", h1))
+                val r2 = row("a s d f g h j k l", if (hints) HINT2 else null)
                 r2.add(0, Key("", Key.SPACER, 0.5f))
                 r2.add(Key("", Key.SPACER, 0.5f))
                 rows.add(r2)
-                val r3 = row("z x c v b n m", if (numRow) null else "* \" ' : ; ! ?")
+                val r3 = row("z x c v b n m", if (hints) HINT3 else null)
                 r3.add(0, Key("", Key.SHIFT, 1.5f, icon = Icon.SHIFT))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom("?123", Key.SYM, comma, emojiKey, lang))
+                rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey, lang))
             }
             SYM1 -> {
                 rows.add(row("1 2 3 4 5 6 7 8 9 0"))
@@ -118,16 +138,16 @@ object Layouts {
                 r3.add(0, Key("=\\<", Key.SYM2, 1.5f))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC, ",", emojiKey, Key("1234", Key.NUM, 1f)))
+                rows.add(bottom("ABC", Key.ABC, ",", "floris", emojiKey, Key("1234", Key.NUM, 1f)))
             }
             SYM2 -> {
                 rows.add(row("~ ` | • √ π ÷ × ¶ ∆"))
                 rows.add(row("£ ¥ € ¢ ^ ° = { } \\"))
                 val r3 = row("_ © ® ™ ✓ [ ]")
-                r3.add(0, Key("?123", Key.SYM, 1.5f))
+                r3.add(0, Key(symLabel, Key.SYM, 1.5f))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC, ",", emojiKey, Key("1234", Key.NUM, 1f)))
+                rows.add(bottom("ABC", Key.ABC, ",", "floris", emojiKey, Key("1234", Key.NUM, 1f)))
             }
             else -> {
                 rows.add(listOf(k("+"), k("1"), k("2"), k("3"), k("%")))

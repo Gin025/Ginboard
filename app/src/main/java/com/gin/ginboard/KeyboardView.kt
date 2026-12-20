@@ -61,6 +61,10 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val iconP = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = c.dpf(1.5f)
+    }
     private val r = RectF()
 
     private var active: Key? = null
@@ -84,7 +88,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private val altCells = ArrayList<TextView>()
     private var altItems: List<String> = emptyList()
     private var altX0 = 0f
+    private var altY0 = 0f
     private var altCellW = 0f
+    private var altCellH = 0f
+    private var altCols = 1
+    private var altRows = 1
     private var altSel = 0
 
     fun totalHeight(): Int = (rowCount * context.dpf(keyHdp) + padV * 2).toInt()
@@ -141,9 +149,13 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 else -> theme.key
             }
             cv.drawRoundRect(r, radius, radius, fill)
+            if (theme.border != 0) {
+                border.color = theme.border
+                cv.drawRoundRect(r, radius, radius, border)
+            }
             val cx = r.centerX()
             val cy = r.centerY()
-            val fg = if (k.code == Key.ENTER) 0xFFFFFFFF.toInt() else theme.text
+            val fg = if (k.code == Key.ENTER) (if (theme.border != 0) 0xFF000000.toInt() else 0xFFFFFFFF.toInt()) else theme.text
             if (k.code == Key.ENTER && enterLabel != null) {
                 drawText(cv, enterLabel!!, cx, cy, 14f, fg, true)
                 continue
@@ -213,7 +225,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             MotionEvent.ACTION_MOVE -> {
                 val i = e.findPointerIndex(activeId)
-                if (i >= 0) move(e.getX(i))
+                if (i >= 0) move(e.getX(i), e.getY(i))
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
                 if (e.getPointerId(e.actionIndex) == activeId) release(true)
@@ -245,10 +257,10 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         }
     }
 
-    private fun move(x: Float) {
+    private fun move(x: Float, y: Float) {
         val k = active ?: return
         if (altWin?.isShowing == true) {
-            selectAlt(x)
+            selectAlt(x, y)
             return
         }
         if (k.code == Key.SPACE && spaceCursor) {
@@ -352,40 +364,58 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         val items = k.alts.map { if (shift > 0 && isLetter(it)) it.uppercase() else it }
         altItems = items
         val loc = winLoc()
-        altCellW = maxOf(k.kw * 0.95f, context.dpf(36))
-        val pw = (altCellW * items.size).toInt()
-        val ph = (k.kh * 1.15f).toInt()
+        altCols = minOf(items.size, 9)
+        altRows = (items.size + altCols - 1) / altCols
+        altCellW = maxOf(minOf(k.kw * 0.95f, (width - padH * 2) / altCols), context.dpf(30))
+        altCellH = k.kh * 0.95f
+        val pw = (altCellW * altCols).toInt()
+        val ph = (altCellH * altRows).toInt()
         var vx = k.x + k.kw / 2 - altCellW / 2
         vx = vx.coerceAtMost(width - pw - padH).coerceAtLeast(padH)
         altX0 = vx
-        val box = LinearLayout(context)
-        box.orientation = LinearLayout.HORIZONTAL
-        box.background = roundBg(theme.popup, radius)
+        altY0 = k.y - ph + context.dpf(2)
+        val grid = LinearLayout(context)
+        grid.orientation = LinearLayout.VERTICAL
+        grid.background = roundBg(theme.popup, radius)
         altCells.clear()
-        for (s in items) {
-            val t = TextView(context)
-            t.text = s
-            t.gravity = Gravity.CENTER
-            t.textSize = 22f
-            t.setTextColor(theme.text)
-            altCells.add(t)
-            box.addView(t, LinearLayout.LayoutParams(altCellW.toInt(), ph))
+        repeat(items.size) { altCells.add(TextView(context)) }
+        for (row in altRows - 1 downTo 0) {
+            val line = LinearLayout(context)
+            line.orientation = LinearLayout.HORIZONTAL
+            for (col in 0 until altCols) {
+                val idx = row * altCols + col
+                val t: TextView
+                if (idx < items.size) {
+                    t = altCells[idx]
+                    t.text = items[idx]
+                    t.gravity = Gravity.CENTER
+                    t.textSize = 20f * theme.fontScale
+                    t.setTextColor(theme.text)
+                } else {
+                    t = TextView(context)
+                }
+                line.addView(t, LinearLayout.LayoutParams(altCellW.toInt(), altCellH.toInt()))
+            }
+            grid.addView(line)
         }
-        val win = PopupWindow(box, pw, ph, false)
+        val win = PopupWindow(grid, pw, ph, false)
         win.isClippingEnabled = false
         win.isTouchable = false
         win.animationStyle = 0
         altWin = win
-        altSel = ((k.x + k.kw / 2 - altX0) / altCellW).toInt().coerceIn(0, items.size - 1)
+        altSel = 0
         paintAlts()
         try {
-            win.showAtLocation(this, Gravity.NO_GRAVITY, (loc[0] + vx).toInt(), (loc[1] + k.y - ph + context.dpf(2)).toInt())
+            win.showAtLocation(this, Gravity.NO_GRAVITY, (loc[0] + vx).toInt(), (loc[1] + altY0).toInt())
         } catch (e: Exception) {
         }
     }
 
-    private fun selectAlt(x: Float) {
-        val i = ((x - altX0) / altCellW).toInt().coerceIn(0, altItems.size - 1)
+    private fun selectAlt(x: Float, y: Float) {
+        val col = ((x - altX0) / altCellW).toInt().coerceIn(0, altCols - 1)
+        val rowFromTop = ((y - altY0) / altCellH).toInt().coerceIn(0, altRows - 1)
+        val row = altRows - 1 - rowFromTop
+        val i = (row * altCols + col).coerceIn(0, altItems.size - 1)
         if (i != altSel) {
             altSel = i
             paintAlts()

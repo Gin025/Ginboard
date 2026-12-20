@@ -12,12 +12,14 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.text.InputType
+import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.SeekBar
 
 class GinIME : InputMethodService(), KbListener {
     private lateinit var th: Theme
@@ -26,6 +28,11 @@ class GinIME : InputMethodService(), KbListener {
     private var content: FrameLayout? = null
     private var emoji: EmojiPanel? = null
     private var clip: ClipPanel? = null
+    private var tools: ToolsPanel? = null
+    private var edit: EditPanel? = null
+    private var kbBox: View? = null
+    private var resizeBar: View? = null
+    private var panel = "kb"
     private var builtVer = -1
 
     private val raw = StringBuilder()
@@ -76,23 +83,102 @@ class GinIME : InputMethodService(), KbListener {
         val sb = Smartbar(this, th, { onBarAction(it) }, { onPick(it) })
         bar = sb
         root.addView(sb, lp(MATCH, dp(44)))
+        if (!P.toolbar(this)) sb.visibility = View.GONE
+        val rb = buildResizeBar()
+        resizeBar = rb
+        rb.visibility = View.GONE
+        root.addView(rb, lp(MATCH, dp(44)))
+
         val k = KeyboardView(this, this)
         k.theme = th
         k.keyHdp = P.keyH(this)
         k.preview = P.preview(this)
         k.spaceCursor = P.spaceCursor(this)
-        val numRow = P.numRow(this)
-        k.rowCount = if (numRow) 5 else 4
+        k.rowCount = if (P.numRow(this)) 5 else 4
         kb = k
         val f = FrameLayout(this)
-        f.addView(k, FrameLayout.LayoutParams(MATCH, k.totalHeight()))
         content = f
-        root.addView(f, lp(MATCH, k.totalHeight()))
+        val side = P.oneHand(this)
+        if (side == "off") {
+            f.addView(k, FrameLayout.LayoutParams(MATCH, WRAP))
+            kbBox = k
+        } else {
+            val row = LinearLayout(this)
+            row.orientation = LinearLayout.HORIZONTAL
+            val col = LinearLayout(this)
+            col.orientation = LinearLayout.VERTICAL
+            col.gravity = Gravity.CENTER
+            val swap = centerText("⇆", 22f, th.text)
+            swap.background = roundBg(th.key, dpf(20))
+            swap.setOnClickListener { setOneHand(if (side == "left") "right" else "left") }
+            val full = centerText("⤢", 22f, th.text)
+            full.background = roundBg(th.key, dpf(20))
+            full.setOnClickListener { setOneHand("off") }
+            col.addView(swap, lp(dp(44), dp(44)))
+            col.addView(full, lp(dp(44), dp(44)).apply { topMargin = dp(16) })
+            if (side == "left") {
+                row.addView(k, lp(0, WRAP, 0.82f))
+                row.addView(col, lp(0, MATCH, 0.18f))
+            } else {
+                row.addView(col, lp(0, MATCH, 0.18f))
+                row.addView(k, lp(0, WRAP, 0.82f))
+            }
+            f.addView(row, FrameLayout.LayoutParams(MATCH, WRAP))
+            kbBox = row
+        }
+        root.addView(f, lp(MATCH, WRAP))
         emoji = null
         clip = null
+        tools = null
+        edit = null
+        panel = "kb"
         setPage(page)
         refreshLabels()
         return root
+    }
+
+    private fun rebuild() {
+        commitComposing()
+        setInputView(onCreateInputView())
+        updateAutoCap()
+    }
+
+    private fun setOneHand(v: String) {
+        P.put(this, "oneHand", v)
+        rebuild()
+    }
+
+    private fun buildResizeBar(): View {
+        val bar = LinearLayout(this)
+        bar.orientation = LinearLayout.HORIZONTAL
+        bar.gravity = Gravity.CENTER_VERTICAL
+        bar.setBackgroundColor(th.bar)
+        val reset = centerText(tr("Đặt lại", "Reset"), 13f, th.text)
+        reset.background = roundBg(th.key, dpf(16))
+        val done = centerText(tr("Hoàn tất", "Done"), 13f, 0xFFFFFFFF.toInt())
+        done.background = roundBg(th.accent, dpf(16))
+        val sk = SeekBar(this)
+        sk.max = 80
+        sk.progress = P.heightPct(this) - 70
+        sk.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
+                val k = kb ?: return
+                k.keyHdp = 52 * (p + 70) / 100
+                k.requestLayout()
+            }
+
+            override fun onStartTrackingTouch(s: SeekBar?) {}
+            override fun onStopTrackingTouch(s: SeekBar?) {}
+        })
+        reset.setOnClickListener { sk.progress = 30 }
+        done.setOnClickListener {
+            P.put(this, "heightPct", sk.progress + 70)
+            rebuild()
+        }
+        bar.addView(reset, lp(dp(76), dp(32)).apply { setMargins(dp(8), 0, dp(4), 0) })
+        bar.addView(sk, lp(0, WRAP, 1f))
+        bar.addView(done, lp(dp(84), dp(32)).apply { setMargins(dp(4), 0, dp(8), 0) })
+        return bar
     }
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
@@ -118,6 +204,8 @@ class GinIME : InputMethodService(), KbListener {
             else -> ","
         }
         showKeyboard()
+        resizeBar?.visibility = View.GONE
+        if (P.toolbar(this)) bar?.visibility = View.VISIBLE
         setPage(if (numeric) Layouts.NUMPAD else Layouts.LETTERS)
         shift = 0
         updateAutoCap()
@@ -149,7 +237,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun setPage(p: Int) {
         page = p
-        kb?.rows = Layouts.build(p, P.numRow(this), comma, P.emojiKey(this))
+        kb?.rows = Layouts.build(p, P.numRow(this), comma, P.emojiKey(this), P.bottomStyle(this), P.hints(this))
         kb?.shift = if (p == Layouts.LETTERS) shift else 0
     }
 
@@ -171,57 +259,114 @@ class GinIME : InputMethodService(), KbListener {
         }
     }
 
-    private fun showKeyboard() {
-        emoji?.visibility = View.GONE
-        clip?.visibility = View.GONE
-        kb?.visibility = View.VISIBLE
-    }
+    private fun showKeyboard() = showPanel("kb")
 
     private fun panelHeight() = kb?.totalHeight() ?: dp(260)
 
-    private fun showEmoji() {
-        commitComposing()
+    private fun showEmoji() = showPanel("emoji")
+
+    private fun showClip() = showPanel("clip")
+
+    private fun showPanel(name: String) {
         val f = content ?: return
-        if (emoji == null) {
-            val e = EmojiPanel(this, th, { s ->
-                currentInputConnection?.commitText(s, 1)
-            }, { sendDel() }, { showKeyboard() })
-            emoji = e
-            f.addView(e, FrameLayout.LayoutParams(MATCH, panelHeight()))
+        if (name != "kb") commitComposing()
+        val h = panelHeight()
+        when (name) {
+            "emoji" -> if (emoji == null) {
+                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1) }, { sendDel() }, { showPanel("kb") })
+                emoji = v
+                f.addView(v, FrameLayout.LayoutParams(MATCH, h))
+            }
+            "clip" -> {
+                if (clip == null) {
+                    val v = ClipPanel(this, th, { s ->
+                        currentInputConnection?.commitText(s, 1)
+                        showPanel("kb")
+                    }, { showPanel("kb") })
+                    clip = v
+                    f.addView(v, FrameLayout.LayoutParams(MATCH, h))
+                }
+                clip?.refresh()
+            }
+            "tools" -> {
+                tools?.let { f.removeView(it) }
+                val v = ToolsPanel(this, th, vi) { onBarAction(it) }
+                tools = v
+                f.addView(v, FrameLayout.LayoutParams(MATCH, h))
+            }
+            "edit" -> if (edit == null) {
+                val v = EditPanel(this, th) { doEdit(it) }
+                edit = v
+                f.addView(v, FrameLayout.LayoutParams(MATCH, h))
+            }
         }
-        kb?.visibility = View.GONE
-        clip?.visibility = View.GONE
-        emoji?.visibility = View.VISIBLE
+        panel = name
+        kbBox?.visibility = if (name == "kb") View.VISIBLE else View.INVISIBLE
+        emoji?.visibility = if (name == "emoji") View.VISIBLE else View.GONE
+        clip?.visibility = if (name == "clip") View.VISIBLE else View.GONE
+        tools?.visibility = if (name == "tools") View.VISIBLE else View.GONE
+        edit?.visibility = if (name == "edit") View.VISIBLE else View.GONE
     }
 
-    private fun showClip() {
-        commitComposing()
-        val f = content ?: return
-        if (clip == null) {
-            val c = ClipPanel(this, th, { s ->
-                currentInputConnection?.commitText(s, 1)
-                showKeyboard()
-            }, { showKeyboard() })
-            clip = c
-            f.addView(c, FrameLayout.LayoutParams(MATCH, panelHeight()))
-        }
-        clip?.refresh()
-        kb?.visibility = View.GONE
-        emoji?.visibility = View.GONE
-        clip?.visibility = View.VISIBLE
-    }
+    private fun togglePanel(name: String) = showPanel(if (panel == name) "kb" else name)
 
     private fun onBarAction(a: String) {
         when (a) {
-            "clip" -> if (clip?.visibility == View.VISIBLE) showKeyboard() else showClip()
-            "emoji" -> if (emoji?.visibility == View.VISIBLE) showKeyboard() else showEmoji()
-            "lang" -> toggleLang()
+            "clip" -> togglePanel("clip")
+            "emoji" -> togglePanel("emoji")
+            "edit" -> togglePanel("edit")
+            "more" -> togglePanel("tools")
+            "abc" -> showPanel("kb")
+            "lang" -> {
+                toggleLang()
+                showPanel("kb")
+            }
+            "onehand" -> setOneHand(if (P.oneHand(this) == "off") "right" else "off")
+            "resize" -> {
+                showPanel("kb")
+                bar?.visibility = View.GONE
+                resizeBar?.visibility = View.VISIBLE
+            }
+            "theme" -> {
+                val t = P.s(this, "theme", "floris_dark")
+                val base = t.substringBefore("_")
+                P.put(this, "theme", if (th.dark) base + "_light" else base + "_dark")
+                rebuild()
+            }
             "settings" -> {
                 commitComposing()
                 val i = Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 startActivity(i)
             }
             "hide" -> requestHideSelf(0)
+        }
+    }
+
+    private fun sendKey(code: Int, shiftOn: Boolean = false) {
+        val ic = currentInputConnection ?: return
+        val meta = if (shiftOn) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+        val t = SystemClock.uptimeMillis()
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0, meta))
+        ic.sendKeyEvent(KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0, meta))
+    }
+
+    private fun doEdit(a: String) {
+        val ic = currentInputConnection ?: return
+        commitComposing()
+        val sel = a.startsWith("sel_")
+        when (a.removePrefix("sel_")) {
+            "left" -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT, sel)
+            "right" -> sendKey(KeyEvent.KEYCODE_DPAD_RIGHT, sel)
+            "up" -> sendKey(KeyEvent.KEYCODE_DPAD_UP, sel)
+            "down" -> sendKey(KeyEvent.KEYCODE_DPAD_DOWN, sel)
+            "home" -> sendKey(KeyEvent.KEYCODE_MOVE_HOME, sel)
+            "end" -> sendKey(KeyEvent.KEYCODE_MOVE_END, sel)
+            "selectall" -> ic.performContextMenuAction(android.R.id.selectAll)
+            "copy" -> ic.performContextMenuAction(android.R.id.copy)
+            "cut" -> ic.performContextMenuAction(android.R.id.cut)
+            "paste" -> ic.performContextMenuAction(android.R.id.paste)
+            "delete" -> sendDel()
+            "abc" -> showPanel("kb")
         }
     }
 

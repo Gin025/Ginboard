@@ -83,7 +83,7 @@ class SettingsActivity : AppCompatActivity() {
         test.setPadding(dp(14), dp(12), dp(14), dp(12))
         start.addView(test, lp(MATCH, WRAP).apply { setMargins(0, dp(8), 0, dp(6)) })
 
-        val typing = section(tr("Gõ tiếng Việt", "Vietnamese typing"))
+        val typing = section(tr("Nhập thông minh", "Smart typing"))
         choice(typing, tr("Kiểu gõ", "Input method"), arrayOf("Telex", "VNI"), arrayOf("telex", "vni"), "mode", "telex")
         choice(
             typing, tr("Đặt dấu", "Tone placement"),
@@ -93,9 +93,10 @@ class SettingsActivity : AppCompatActivity() {
         toggle(typing, tr("Gợi ý từ", "Word suggestions"), tr("Hiện từ gợi ý trên thanh công cụ", "Show suggestions in the toolbar"), "suggest", true)
         toggle(typing, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
         toggle(typing, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
-        toggle(typing, tr("Vuốt phím cách để di chuyển con trỏ", "Swipe space to move cursor"), null, "spaceCursor", true)
 
-        val look = section(tr("Giao diện", "Appearance"))
+        val look = section(tr("Kiểu và bố cục", "Style and layout"))
+        toggle(look, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
+        toggle(look, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
         choice(
             look, tr("Chủ đề", "Theme"),
             arrayOf(
@@ -111,12 +112,26 @@ class SettingsActivity : AppCompatActivity() {
             P.put(this, "accent", it.toInt())
             recreate()
         }
-        toggle(look, tr("Hàng số trên cùng", "Number row"), null, "numRow", true)
         choice(
-            look, tr("Chiều cao bàn phím", "Keyboard height"),
-            arrayOf(tr("Thấp", "Short"), tr("Vừa", "Medium"), tr("Cao", "Tall")), arrayOf("s", "m", "l"), "height", "m"
+            look, tr("Chế độ", "Mode"),
+            arrayOf(tr("Bàn phím chuẩn", "Standard"), tr("Một tay – bên trái", "One-handed – left"), tr("Một tay – bên phải", "One-handed – right")),
+            arrayOf("off", "left", "right"), "oneHand", "off"
         )
-        toggle(look, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
+        slider(look, tr("Chiều cao bàn phím", "Keyboard height"), 70, 150, "heightPct", 100, "%")
+        choice(
+            look, tr("Cỡ font", "Font size"),
+            arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "fontSize", "m"
+        )
+
+        val layout = section(tr("Bố cục", "Layout"))
+        toggle(layout, tr("Hàng số", "Number row"), null, "numRow", true)
+        choice(
+            layout, tr("Hàng phím dưới cùng", "Bottom row"),
+            arrayOf(tr("Kiểu Samsung:  !#1  !  cách  .  ↵", "Samsung:  !#1  !  space  .  ↵"), tr("Kiểu Floris:  ?123  ,  🌐  😊  cách  .  ↵", "Floris:  ?123  ,  🌐  😊  space  .  ↵")),
+            arrayOf("samsung", "floris"), "bottomStyle", "samsung"
+        )
+        toggle(layout, tr("Ký tự phụ trên phím", "Alternative characters"), tr("Ký hiệu nhỏ ở góc phím, nhấn giữ để nhập", "Small symbols on keys, long-press to type"), "hints", true)
+        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với hàng dưới kiểu Floris", "Floris bottom row only"), "emojiKey", true)
 
         val keys = section(tr("Trình bày phím", "Key style"))
         choice(
@@ -127,21 +142,17 @@ class SettingsActivity : AppCompatActivity() {
             keys, tr("Khoảng cách giữa các phím", "Key spacing"),
             arrayOf(tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")), arrayOf("s", "m", "l"), "gap", "m"
         )
-        choice(
-            keys, tr("Cỡ chữ trên phím", "Key label size"),
-            arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "fontSize", "m"
-        )
         toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ áp dụng cho chủ đề Floris", "Floris themes only"), "shadow", true)
-        toggle(keys, tr("Hiện ký tự phụ trên phím", "Show key hints"), tr("Số và ký hiệu nhỏ ở góc phím khi tắt hàng số", "Small numbers/symbols when the number row is off"), "hints", true)
-        toggle(keys, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), null, "emojiKey", true)
 
-        val fb = section(tr("Phản hồi khi gõ", "Feedback"))
+        val fb = section(tr("Vuốt, chạm và phản hồi", "Swipe, touch and feedback"))
         choice(
             fb, tr("Rung", "Vibration"),
             arrayOf(tr("Tắt", "Off"), tr("Nhẹ", "Light"), tr("Vừa", "Medium"), tr("Mạnh", "Strong")),
             arrayOf("off", "light", "medium", "strong"), "vibrate", "light"
         )
         toggle(fb, tr("Âm thanh khi gõ", "Key sound"), null, "sound", false)
+        toggle(fb, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
+        toggle(fb, tr("Vuốt phím cách để di chuyển con trỏ", "Swipe space to move cursor"), null, "spaceCursor", true)
 
         val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
         toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
@@ -165,6 +176,16 @@ class SettingsActivity : AppCompatActivity() {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (e: Exception) {
             ""
+        }
+        link(other, tr("Khôi phục cài đặt mặc định", "Reset to default settings"), { tr("Giữ lại lịch sử clipboard và emoji gần đây", "Clipboard and recent emoji are kept") }) {
+            AlertDialog.Builder(this)
+                .setMessage(tr("Đưa mọi cài đặt về mặc định?", "Reset all settings to default?"))
+                .setPositiveButton(tr("Khôi phục", "Reset")) { _, _ ->
+                    P.reset(this)
+                    recreate()
+                }
+                .setNegativeButton(tr("Hủy", "Cancel"), null)
+                .show()
         }
         link(other, tr("Phiên bản", "Version"), { ver }) {}
         link(other, tr("Kiểm tra bản mới", "Check for updates"), { tr("Mở trang tải bản mới nhất", "Open the latest release page") }) {
@@ -239,6 +260,28 @@ class SettingsActivity : AppCompatActivity() {
                 .setNegativeButton(tr("Hủy", "Cancel"), null)
                 .show()
         }
+    }
+
+    private fun slider(parent: LinearLayout, title: String, min: Int, max: Int, key: String, def: Int, unit: String) {
+        val (r, s, col) = baseRow(parent, title)
+        r.orientation = LinearLayout.VERTICAL
+        r.gravity = Gravity.START
+        val sk = android.widget.SeekBar(this)
+        sk.max = max - min
+        sk.progress = P.i(this, key, def).coerceIn(min, max) - min
+        s.text = (sk.progress + min).toString() + unit
+        sk.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(b: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
+                s.text = (p + min).toString() + unit
+            }
+
+            override fun onStartTrackingTouch(b: android.widget.SeekBar?) {}
+            override fun onStopTrackingTouch(b: android.widget.SeekBar?) {
+                P.put(this@SettingsActivity, key, (b?.progress ?: 0) + min)
+            }
+        })
+        r.addView(sk, lp(MATCH, WRAP).apply { topMargin = dp(6) })
+        col.layoutParams = lp(MATCH, WRAP)
     }
 
     private fun link(parent: LinearLayout, title: String, subText: () -> String, onClick: () -> Unit) {

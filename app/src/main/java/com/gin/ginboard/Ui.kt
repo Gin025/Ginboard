@@ -53,11 +53,7 @@ object P {
     fun typeMode(c: Context) = if (s(c, "mode", "telex") == "vni") VietEngine.VNI else VietEngine.TELEX
     fun modern(c: Context) = b(c, "modern", false)
     fun numRow(c: Context) = b(c, "numRow", true)
-    fun keyH(c: Context) = when (s(c, "height", "m")) {
-        "s" -> 46
-        "l" -> 58
-        else -> 52
-    }
+    fun keyH(c: Context) = 52 * heightPct(c) / 100
     fun vibrate(c: Context) = s(c, "vibrate", "light")
     fun sound(c: Context) = b(c, "sound", false)
     fun autoCap(c: Context) = b(c, "autoCap", true)
@@ -69,6 +65,18 @@ object P {
     fun vi(c: Context) = b(c, "vi", true)
     fun accent(c: Context) = i(c, "accent", 0).coerceIn(0, ACCENTS.size - 1)
     fun emojiKey(c: Context) = b(c, "emojiKey", true)
+    fun bottomStyle(c: Context) = s(c, "bottomStyle", "samsung")
+    fun hints(c: Context) = b(c, "hints", true)
+    fun heightPct(c: Context) = i(c, "heightPct", 100).coerceIn(70, 150)
+    fun oneHand(c: Context) = s(c, "oneHand", "off")
+    fun toolbar(c: Context) = b(c, "toolbar", true)
+    fun reset(c: Context) {
+        val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+        val clips = sp.getString("clips", null)
+        val recent = sp.getString("recentEmoji", null)
+        val ver = sp.getInt("ver", 0)
+        sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putInt("ver", ver + 1).apply()
+    }
 }
 
 val ACCENTS = intArrayOf(
@@ -80,7 +88,8 @@ class Theme(
     val bg: Int, val key: Int, val special: Int, val pressed: Int,
     val text: Int, val sub: Int, val accent: Int, val bar: Int, val dark: Boolean,
     val popup: Int, val caps: Int, val shadow: Boolean,
-    val radius: Float, val gapH: Float, val gapV: Float, val hints: Boolean, val fontScale: Float
+    val radius: Float, val gapH: Float, val gapV: Float, val hints: Boolean, val fontScale: Float,
+    val border: Int = 0
 ) {
     companion object {
         fun of(c: Context): Theme {
@@ -101,6 +110,13 @@ class Theme(
             val shadow = P.b(c, "shadow", true)
             val hints = P.b(c, "hints", true)
             val fs = when (P.s(c, "fontSize", "m")) { "s" -> 0.86f; "l" -> 1.14f; else -> 1f }
+            if (P.b(c, "contrast", false)) {
+                return Theme(
+                    0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF000000.toInt(), 0xFF333333.toInt(),
+                    0xFFFFEB3B.toInt(), 0xFFFFFFFF.toInt(), 0xFFFFEB3B.toInt(), 0xFF000000.toInt(), true,
+                    0xFF222222.toInt(), 0xFFFFEB3B.toInt(), false, radius, gapH, gapV, hints, fs, 0xFFFFFFFF.toInt()
+                )
+            }
             return if (samsung) {
                 if (dark) Theme(
                     0xFF151517.toInt(), 0xFF3A3A3D.toInt(), 0xFF28282B.toInt(), 0xFF56565A.toInt(),
@@ -168,6 +184,11 @@ object Icon {
     const val HIDE = 10
     const val PIN = 11
     const val CLOCK = 12
+    const val EDIT = 13
+    const val MORE = 14
+    const val ONEHAND = 15
+    const val RESIZE = 16
+    const val THEME = 17
 
     private val path = Path()
     private val rect = RectF()
@@ -261,6 +282,40 @@ object Icon {
             PIN -> {
                 cv.drawCircle(cx, cy - h * 0.35f, h * 0.38f, p)
                 cv.drawLine(cx, cy + h * 0.03f, cx, cy + h, p)
+            }
+            EDIT -> {
+                cv.drawLine(cx, cy - h * 0.8f, cx, cy + h * 0.8f, p)
+                cv.drawLine(cx - h * 0.3f, cy - h * 0.8f, cx + h * 0.3f, cy - h * 0.8f, p)
+                cv.drawLine(cx - h * 0.3f, cy + h * 0.8f, cx + h * 0.3f, cy + h * 0.8f, p)
+                cv.drawLine(cx - h * 0.95f, cy, cx - h * 0.55f, cy - h * 0.3f, p)
+                cv.drawLine(cx - h * 0.95f, cy, cx - h * 0.55f, cy + h * 0.3f, p)
+                cv.drawLine(cx + h * 0.95f, cy, cx + h * 0.55f, cy - h * 0.3f, p)
+                cv.drawLine(cx + h * 0.95f, cy, cx + h * 0.55f, cy + h * 0.3f, p)
+            }
+            MORE -> {
+                p.style = Paint.Style.FILL
+                for (i in -1..1) cv.drawCircle(cx + i * h * 0.6f, cy, s * 0.07f, p)
+            }
+            ONEHAND -> {
+                rect.set(cx - h * 0.55f, cy - h, cx + h * 0.55f, cy + h)
+                cv.drawRoundRect(rect, s * 0.08f, s * 0.08f, p)
+                rect.set(cx - h * 0.35f, cy + h * 0.1f, cx + h * 0.35f, cy + h * 0.7f)
+                cv.drawRect(rect, p)
+            }
+            RESIZE -> {
+                rect.set(cx - h, cy - h * 0.55f, cx + h, cy + h * 0.55f)
+                cv.drawRoundRect(rect, s * 0.06f, s * 0.06f, p)
+                cv.drawLine(cx, cy - h * 0.35f, cx, cy + h * 0.35f, p)
+                cv.drawLine(cx, cy - h * 0.35f, cx - h * 0.2f, cy - h * 0.15f, p)
+                cv.drawLine(cx, cy - h * 0.35f, cx + h * 0.2f, cy - h * 0.15f, p)
+                cv.drawLine(cx, cy + h * 0.35f, cx - h * 0.2f, cy + h * 0.15f, p)
+                cv.drawLine(cx, cy + h * 0.35f, cx + h * 0.2f, cy + h * 0.15f, p)
+            }
+            THEME -> {
+                cv.drawCircle(cx, cy, h * 0.85f, p)
+                p.style = Paint.Style.FILL
+                rect.set(cx - h * 0.85f, cy - h * 0.85f, cx + h * 0.85f, cy + h * 0.85f)
+                cv.drawArc(rect, 90f, 180f, true, p)
             }
             CLOCK -> {
                 cv.drawCircle(cx, cy, h, p)
