@@ -1,0 +1,416 @@
+package com.gin.ginboard
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.MotionEvent
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.PopupWindow
+import android.widget.TextView
+import kotlin.math.abs
+
+interface KbListener {
+    fun onChar(k: Key, text: String)
+    fun onSpecial(k: Key)
+    fun onDeleteRepeat()
+    fun onCursor(steps: Int)
+    fun onSpaceLong()
+    fun feedback(k: Key)
+}
+
+class KeyboardView(c: Context, private val l: KbListener) : View(c) {
+    var theme: Theme = Theme.of(c)
+    var rowCount = 5
+    var keyHdp = 52
+    var preview = true
+    var spaceCursor = true
+    var spaceLabel = ""
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var enterLabel: String? = null
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var shift = 0
+        set(v) {
+            field = v
+            invalidate()
+        }
+    var rows: List<List<Key>> = emptyList()
+        set(v) {
+            field = v
+            layoutKeys()
+            invalidate()
+        }
+
+    private val padH = c.dpf(3)
+    private val padV = c.dpf(6)
+    private val gapH = c.dpf(2.5f)
+    private val gapV = c.dpf(4f)
+    private val radius = c.dpf(7)
+    private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
+    private val iconP = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val r = RectF()
+
+    private var active: Key? = null
+    private var activeId = -1
+    private var longFired = false
+    private var spaceStartX = 0f
+    private var spaceLastX = 0f
+    private var spaceMoved = false
+    private val h = Handler(Looper.getMainLooper())
+    private val longR = Runnable { onLong() }
+    private val repeatR = object : Runnable {
+        override fun run() {
+            l.onDeleteRepeat()
+            h.postDelayed(this, 55)
+        }
+    }
+
+    private var previewWin: PopupWindow? = null
+    private var previewTv: TextView? = null
+    private var altWin: PopupWindow? = null
+    private val altCells = ArrayList<TextView>()
+    private var altItems: List<String> = emptyList()
+    private var altX0 = 0f
+    private var altCellW = 0f
+    private var altSel = 0
+
+    fun totalHeight(): Int = (rowCount * context.dpf(keyHdp) + padV * 2).toInt()
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), totalHeight())
+    }
+
+    override fun onSizeChanged(w: Int, hh: Int, ow: Int, oh: Int) {
+        super.onSizeChanged(w, hh, ow, oh)
+        layoutKeys()
+    }
+
+    private fun layoutKeys() {
+        if (width == 0 || rows.isEmpty()) return
+        val rowH = (height - padV * 2) / rows.size
+        var y = padV
+        for (row in rows) {
+            val tot = row.sumOf { it.w.toDouble() }.toFloat().coerceAtLeast(1f)
+            val unit = (width - padH * 2) / tot
+            var x = padH
+            for (k in row) {
+                k.x = x
+                k.y = y
+                k.kw = unit * k.w
+                k.kh = rowH
+                x += k.kw
+            }
+            y += rowH
+        }
+    }
+
+    private fun isLetter(s: String) = s.length == 1 && s[0].isLetter()
+
+    private fun display(k: Key): String =
+        if (shift > 0 && isLetter(k.label)) k.label.uppercase() else k.label
+
+    override fun onDraw(cv: Canvas) {
+        super.onDraw(cv)
+        cv.drawColor(theme.bg)
+        for (row in rows) for (k in row) {
+            if (k.code == Key.SPACER) continue
+            r.set(k.x + gapH, k.y + gapV / 2, k.x + k.kw - gapH, k.y + k.kh - gapV / 2)
+            fill.color = when {
+                k === active -> theme.pressed
+                k.code == Key.ENTER -> theme.accent
+                k.special -> theme.special
+                else -> theme.key
+            }
+            cv.drawRoundRect(r, radius, radius, fill)
+            val cx = r.centerX()
+            val cy = r.centerY()
+            val fg = if (k.code == Key.ENTER) 0xFFFFFFFF.toInt() else theme.text
+            if (k.code == Key.ENTER && enterLabel != null) {
+                drawText(cv, enterLabel!!, cx, cy, 14f, fg, true)
+                continue
+            }
+            if (k.icon != 0) {
+                val type = if (k.code == Key.SHIFT) {
+                    when (shift) {
+                        1 -> Icon.SHIFT_ON
+                        2 -> Icon.CAPS
+                        else -> Icon.SHIFT
+                    }
+                } else k.icon
+                val col = if (k.code == Key.SHIFT && shift > 0) theme.accent else fg
+                Icon.draw(cv, type, cx, cy, context.dpf(18), col, iconP)
+                continue
+            }
+            if (k.code == Key.SPACE) {
+                drawText(cv, spaceLabel, cx, cy, 12f, theme.sub, false)
+                continue
+            }
+            val label = display(k)
+            val big = label.length == 1 || (label.length == 2 && !label[0].isLetterOrDigit())
+            drawText(cv, label, cx, cy, if (big) 22f else 15f, fg, false)
+            if (k.hint != null) {
+                text.textSize = context.dpf(10)
+                text.color = theme.sub
+                text.typeface = Typeface.DEFAULT
+                cv.drawText(k.hint, r.right - context.dpf(8), r.top + context.dpf(12), text)
+            }
+        }
+    }
+
+    private fun drawText(cv: Canvas, s: String, cx: Float, cy: Float, sp: Float, color: Int, bold: Boolean) {
+        text.textSize = sp * resources.displayMetrics.scaledDensity
+        text.color = color
+        text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        val fm = text.fontMetrics
+        cv.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2f, text)
+    }
+
+    private fun keyAt(x: Float, y: Float): Key? {
+        if (rows.isEmpty()) return null
+        var row = rows.firstOrNull { it.isNotEmpty() && y >= it[0].y && y < it[0].y + it[0].kh }
+        if (row == null) row = if (y < rows.first()[0].y) rows.first() else rows.last()
+        for (k in row) {
+            if (x >= k.x && x < k.x + k.kw) {
+                return if (k.code == Key.SPACER) nearest(row, x) else k
+            }
+        }
+        return nearest(row, x)
+    }
+
+    private fun nearest(row: List<Key>, x: Float): Key? =
+        row.filter { it.code != Key.SPACER }.minByOrNull { abs(it.x + it.kw / 2 - x) }
+
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+                val i = e.actionIndex
+                val k = keyAt(e.getX(i), e.getY(i)) ?: return true
+                if (active != null) release(true)
+                press(k, e.getPointerId(i), e.getX(i))
+            }
+            MotionEvent.ACTION_MOVE -> {
+                val i = e.findPointerIndex(activeId)
+                if (i >= 0) move(e.getX(i))
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> {
+                if (e.getPointerId(e.actionIndex) == activeId) release(true)
+            }
+            MotionEvent.ACTION_CANCEL -> release(false)
+        }
+        return true
+    }
+
+    private fun press(k: Key, id: Int, x: Float) {
+        active = k
+        activeId = id
+        longFired = false
+        spaceMoved = false
+        spaceStartX = x
+        spaceLastX = x
+        l.feedback(k)
+        invalidate()
+        when (k.code) {
+            Key.CHAR -> {
+                if (preview) showPreview(k)
+                if (k.alts.isNotEmpty()) h.postDelayed(longR, 330)
+            }
+            Key.SPACE -> h.postDelayed(longR, 600)
+            Key.DEL -> {
+                l.onSpecial(k)
+                h.postDelayed(repeatR, 400)
+            }
+        }
+    }
+
+    private fun move(x: Float) {
+        val k = active ?: return
+        if (altWin?.isShowing == true) {
+            selectAlt(x)
+            return
+        }
+        if (k.code == Key.SPACE && spaceCursor) {
+            val step = context.dpf(11)
+            if (!spaceMoved && abs(x - spaceStartX) > context.dpf(16)) {
+                spaceMoved = true
+                spaceLastX = x
+                h.removeCallbacks(longR)
+            }
+            if (spaceMoved) {
+                val n = ((x - spaceLastX) / step).toInt()
+                if (n != 0) {
+                    l.onCursor(n)
+                    spaceLastX += n * step
+                }
+            }
+        }
+    }
+
+    private fun release(fire: Boolean) {
+        val k = active ?: return
+        h.removeCallbacks(longR)
+        h.removeCallbacks(repeatR)
+        hidePreview()
+        val altShowing = altWin?.isShowing == true
+        if (fire) {
+            if (altShowing) {
+                val s = altItems.getOrNull(altSel)
+                hideAlts()
+                if (s != null) l.onChar(k, if (shift > 0 && isLetter(s)) s.uppercase() else s)
+            } else if (!longFired) {
+                when (k.code) {
+                    Key.CHAR -> l.onChar(k, display(k))
+                    Key.DEL -> {}
+                    Key.SPACE -> if (!spaceMoved) l.onSpecial(k)
+                    Key.SPACER -> {}
+                    else -> l.onSpecial(k)
+                }
+            }
+        } else {
+            hideAlts()
+        }
+        active = null
+        activeId = -1
+        invalidate()
+    }
+
+    private fun onLong() {
+        val k = active ?: return
+        longFired = true
+        if (k.code == Key.SPACE) {
+            l.onSpaceLong()
+        } else if (k.alts.isNotEmpty()) {
+            hidePreview()
+            showAlts(k)
+        }
+    }
+
+    private fun winLoc(): IntArray {
+        val loc = IntArray(2)
+        getLocationInWindow(loc)
+        return loc
+    }
+
+    private fun showPreview(k: Key) {
+        val loc = winLoc()
+        val pw = maxOf(k.kw * 1.15f, context.dpf(44)).toInt()
+        val ph = (k.kh * 1.25f).toInt()
+        val x = (loc[0] + k.x + k.kw / 2 - pw / 2).toInt()
+        val y = (loc[1] + k.y - ph + context.dpf(2)).toInt()
+        var tv = previewTv
+        var win = previewWin
+        if (tv == null || win == null) {
+            tv = TextView(context)
+            tv.gravity = Gravity.CENTER
+            tv.textSize = 26f
+            win = PopupWindow(tv, pw, ph, false)
+            win.isClippingEnabled = false
+            win.isTouchable = false
+            win.animationStyle = 0
+            previewTv = tv
+            previewWin = win
+        }
+        tv.text = display(k)
+        tv.setTextColor(theme.text)
+        tv.background = roundBg(theme.pressed, context.dpf(10))
+        try {
+            if (win.isShowing) win.update(x, y, pw, ph) else win.showAtLocation(this, Gravity.NO_GRAVITY, x, y)
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun hidePreview() {
+        try {
+            previewWin?.dismiss()
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun showAlts(k: Key) {
+        val items = k.alts.map { if (shift > 0 && isLetter(it)) it.uppercase() else it }
+        altItems = items
+        val loc = winLoc()
+        altCellW = maxOf(k.kw * 0.95f, context.dpf(36))
+        val pw = (altCellW * items.size).toInt()
+        val ph = (k.kh * 1.15f).toInt()
+        var vx = k.x + k.kw / 2 - altCellW / 2
+        vx = vx.coerceAtMost(width - pw - padH).coerceAtLeast(padH)
+        altX0 = vx
+        val box = LinearLayout(context)
+        box.orientation = LinearLayout.HORIZONTAL
+        box.background = roundBg(theme.special, context.dpf(10))
+        altCells.clear()
+        for (s in items) {
+            val t = TextView(context)
+            t.text = s
+            t.gravity = Gravity.CENTER
+            t.textSize = 22f
+            t.setTextColor(theme.text)
+            altCells.add(t)
+            box.addView(t, LinearLayout.LayoutParams(altCellW.toInt(), ph))
+        }
+        val win = PopupWindow(box, pw, ph, false)
+        win.isClippingEnabled = false
+        win.isTouchable = false
+        win.animationStyle = 0
+        altWin = win
+        altSel = ((k.x + k.kw / 2 - altX0) / altCellW).toInt().coerceIn(0, items.size - 1)
+        paintAlts()
+        try {
+            win.showAtLocation(this, Gravity.NO_GRAVITY, (loc[0] + vx).toInt(), (loc[1] + k.y - ph + context.dpf(2)).toInt())
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun selectAlt(x: Float) {
+        val i = ((x - altX0) / altCellW).toInt().coerceIn(0, altItems.size - 1)
+        if (i != altSel) {
+            altSel = i
+            paintAlts()
+        }
+    }
+
+    private fun paintAlts() {
+        altCells.forEachIndexed { i, t ->
+            if (i == altSel) {
+                t.background = roundBg(theme.accent, context.dpf(10))
+                t.setTextColor(0xFFFFFFFF.toInt())
+            } else {
+                t.background = null
+                t.setTextColor(theme.text)
+            }
+        }
+    }
+
+    private fun hideAlts() {
+        try {
+            altWin?.dismiss()
+        } catch (e: Exception) {
+        }
+        altWin = null
+    }
+
+    fun cancelAll() {
+        h.removeCallbacksAndMessages(null)
+        hidePreview()
+        hideAlts()
+        active = null
+        activeId = -1
+    }
+
+    override fun onDetachedFromWindow() {
+        cancelAll()
+        super.onDetachedFromWindow()
+    }
+}

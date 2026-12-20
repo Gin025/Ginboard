@@ -1,0 +1,445 @@
+package com.gin.ginboard
+
+import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
+import android.os.Build
+import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.text.InputType
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+
+class GinIME : InputMethodService(), KbListener {
+    private lateinit var th: Theme
+    private var kb: KeyboardView? = null
+    private var bar: Smartbar? = null
+    private var content: FrameLayout? = null
+    private var emoji: EmojiPanel? = null
+    private var clip: ClipPanel? = null
+    private var builtVer = -1
+
+    private val raw = StringBuilder()
+    private var composing = ""
+    private var page = Layouts.LETTERS
+    private var shift = 0
+    private var lastShiftTap = 0L
+    private var vi = true
+    private var noCompose = false
+    private var lastSpaceTime = 0L
+    private var lastClip = ""
+    private var lastClipTime = 0L
+    private var vibrator: Vibrator? = null
+
+    private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { readClip() }
+
+    override fun onCreate() {
+        super.onCreate()
+        Dict.load(this)
+        vibrator = if (Build.VERSION.SDK_INT >= 31) {
+            getSystemService(VibratorManager::class.java)?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+        try {
+            getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
+        } catch (e: Exception) {
+        }
+    }
+
+    override fun onDestroy() {
+        try {
+            getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
+        } catch (e: Exception) {
+        }
+        super.onDestroy()
+    }
+
+    override fun onCreateInputView(): View {
+        th = Theme.of(this)
+        builtVer = P.ver(this)
+        vi = P.vi(this)
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(th.bg)
+        val sb = Smartbar(this, th, { onBarAction(it) }, { onPick(it) })
+        bar = sb
+        root.addView(sb, lp(MATCH, dp(44)))
+        val k = KeyboardView(this, this)
+        k.theme = th
+        k.keyHdp = P.keyH(this)
+        k.preview = P.preview(this)
+        k.spaceCursor = P.spaceCursor(this)
+        val numRow = P.numRow(this)
+        k.rowCount = if (numRow) 5 else 4
+        kb = k
+        val f = FrameLayout(this)
+        f.addView(k, FrameLayout.LayoutParams(MATCH, k.totalHeight()))
+        content = f
+        root.addView(f, lp(MATCH, k.totalHeight()))
+        emoji = null
+        clip = null
+        setPage(page)
+        refreshLabels()
+        return root
+    }
+
+    override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
+            setInputView(onCreateInputView())
+        }
+        raw.setLength(0)
+        composing = ""
+        val cls = info.inputType and InputType.TYPE_MASK_CLASS
+        val variation = info.inputType and InputType.TYPE_MASK_VARIATION
+        noCompose = cls != InputType.TYPE_CLASS_TEXT ||
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+            variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
+            variation == InputType.TYPE_TEXT_VARIATION_URI
+        val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
+        showKeyboard()
+        setPage(if (numeric) Layouts.SYM1 else Layouts.LETTERS)
+        shift = 0
+        updateAutoCap()
+        refreshLabels()
+        bar?.showSuggestions(emptyList())
+        readClip()
+        updateClipChip()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        commitComposing()
+        kb?.cancelAll()
+        super.onFinishInputView(finishingInput)
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        if (raw.isNotEmpty() && (candidatesStart < 0 || newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
+            raw.setLength(0)
+            composing = ""
+            currentInputConnection?.finishComposingText()
+            bar?.showSuggestions(emptyList())
+        }
+        if (raw.isEmpty()) updateAutoCap()
+    }
+
+    private fun setPage(p: Int) {
+        page = p
+        kb?.rows = Layouts.build(p, P.numRow(this))
+        kb?.shift = if (p == Layouts.LETTERS) shift else 0
+    }
+
+    private fun refreshLabels() {
+        val k = kb ?: return
+        val mode = if (P.typeMode(this) == VietEngine.VNI) "VNI" else "Telex"
+        k.spaceLabel = if (vi) "Tiếng Việt · $mode" else "English"
+        bar?.setLang(vi)
+        val info = currentInputEditorInfo
+        val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+        val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        k.enterLabel = if (noEnter) null else when (action) {
+            EditorInfo.IME_ACTION_GO -> tr("Đi", "Go")
+            EditorInfo.IME_ACTION_SEARCH -> tr("Tìm", "Search")
+            EditorInfo.IME_ACTION_SEND -> tr("Gửi", "Send")
+            EditorInfo.IME_ACTION_NEXT -> tr("Tiếp", "Next")
+            EditorInfo.IME_ACTION_DONE -> tr("Xong", "Done")
+            else -> null
+        }
+    }
+
+    private fun showKeyboard() {
+        emoji?.visibility = View.GONE
+        clip?.visibility = View.GONE
+        kb?.visibility = View.VISIBLE
+    }
+
+    private fun panelHeight() = kb?.totalHeight() ?: dp(260)
+
+    private fun showEmoji() {
+        commitComposing()
+        val f = content ?: return
+        if (emoji == null) {
+            val e = EmojiPanel(this, th, { s ->
+                currentInputConnection?.commitText(s, 1)
+            }, { sendDel() }, { showKeyboard() })
+            emoji = e
+            f.addView(e, FrameLayout.LayoutParams(MATCH, panelHeight()))
+        }
+        kb?.visibility = View.GONE
+        clip?.visibility = View.GONE
+        emoji?.visibility = View.VISIBLE
+    }
+
+    private fun showClip() {
+        commitComposing()
+        val f = content ?: return
+        if (clip == null) {
+            val c = ClipPanel(this, th, { s ->
+                currentInputConnection?.commitText(s, 1)
+                showKeyboard()
+            }, { showKeyboard() })
+            clip = c
+            f.addView(c, FrameLayout.LayoutParams(MATCH, panelHeight()))
+        }
+        clip?.refresh()
+        kb?.visibility = View.GONE
+        emoji?.visibility = View.GONE
+        clip?.visibility = View.VISIBLE
+    }
+
+    private fun onBarAction(a: String) {
+        when (a) {
+            "clip" -> if (clip?.visibility == View.VISIBLE) showKeyboard() else showClip()
+            "emoji" -> if (emoji?.visibility == View.VISIBLE) showKeyboard() else showEmoji()
+            "lang" -> toggleLang()
+            "settings" -> {
+                commitComposing()
+                val i = Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(i)
+            }
+            "hide" -> requestHideSelf(0)
+        }
+    }
+
+    private fun onPick(w: String) {
+        val ic = currentInputConnection ?: return
+        if (w.startsWith("\u0000clip:")) {
+            commitComposing()
+            ic.commitText(w.removePrefix("\u0000clip:"), 1)
+            lastClipTime = 0L
+            updateClipChip()
+            return
+        }
+        ic.setComposingText(w, 1)
+        ic.finishComposingText()
+        ic.commitText(" ", 1)
+        raw.setLength(0)
+        composing = ""
+        bar?.showSuggestions(emptyList())
+        updateAutoCap()
+    }
+
+    private fun toggleLang() {
+        commitComposing()
+        vi = !vi
+        getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().putBoolean("vi", vi).apply()
+        refreshLabels()
+    }
+
+    private fun updateComposing() {
+        val ic = currentInputConnection ?: return
+        composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this)) else raw.toString()
+        ic.setComposingText(composing, 1)
+        if (P.suggest(this) && !noCompose) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
+    }
+
+    private fun commitComposing() {
+        if (raw.isEmpty()) return
+        currentInputConnection?.finishComposingText()
+        raw.setLength(0)
+        composing = ""
+        bar?.showSuggestions(emptyList())
+    }
+
+    private fun updateAutoCap() {
+        if (page != Layouts.LETTERS || shift == 2) return
+        if (!P.autoCap(this) || noCompose) {
+            if (shift == 1) {
+                shift = 0
+                kb?.shift = 0
+            }
+            return
+        }
+        val ic = currentInputConnection ?: return
+        val info = currentInputEditorInfo ?: return
+        val caps = ic.getCursorCapsMode(info.inputType)
+        val ns = if (caps != 0) 1 else 0
+        if (ns != shift) {
+            shift = ns
+            kb?.shift = ns
+        }
+    }
+
+    override fun onChar(k: Key, text: String) {
+        val ic = currentInputConnection ?: return
+        val isLetter = text.length == 1 && text[0].isLetter()
+        val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
+        if (!noCompose && (isLetter || vniDigit)) {
+            raw.append(text)
+            updateComposing()
+        } else {
+            commitComposing()
+            ic.commitText(text, 1)
+        }
+        if (page == Layouts.LETTERS && shift == 1) {
+            shift = 0
+            kb?.shift = 0
+        }
+        if (!isLetter) updateAutoCap()
+    }
+
+    override fun onSpecial(k: Key) {
+        val ic = currentInputConnection
+        when (k.code) {
+            Key.SHIFT -> {
+                val now = SystemClock.uptimeMillis()
+                shift = when {
+                    shift == 2 -> 0
+                    now - lastShiftTap < 320 -> 2
+                    shift == 1 -> 0
+                    else -> 1
+                }
+                lastShiftTap = now
+                kb?.shift = shift
+            }
+            Key.DEL -> sendDel()
+            Key.SPACE -> {
+                commitComposing()
+                val now = SystemClock.uptimeMillis()
+                val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""
+                if (P.dblSpace(this) && now - lastSpaceTime < 700 && before.length == 2 &&
+                    before[1] == ' ' && before[0].isLetterOrDigit()
+                ) {
+                    ic?.deleteSurroundingText(1, 0)
+                    ic?.commitText(". ", 1)
+                    lastSpaceTime = 0L
+                } else {
+                    ic?.commitText(" ", 1)
+                    lastSpaceTime = now
+                }
+                updateAutoCap()
+            }
+            Key.ENTER -> {
+                commitComposing()
+                val info = currentInputEditorInfo
+                val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
+                val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+                if (!noEnter && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    ic?.performEditorAction(action)
+                } else {
+                    sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                }
+                updateAutoCap()
+            }
+            Key.SYM -> {
+                commitComposing()
+                setPage(Layouts.SYM1)
+            }
+            Key.SYM2 -> setPage(Layouts.SYM2)
+            Key.ABC -> {
+                setPage(Layouts.LETTERS)
+                updateAutoCap()
+            }
+            Key.LANG -> toggleLang()
+        }
+    }
+
+    private fun sendDel() {
+        val ic = currentInputConnection ?: return
+        if (raw.isNotEmpty()) {
+            val cur = composing
+            if (cur.length <= 1) {
+                raw.setLength(0)
+                composing = ""
+                ic.setComposingText("", 1)
+                ic.finishComposingText()
+                bar?.showSuggestions(emptyList())
+                updateAutoCap()
+            } else {
+                raw.setLength(0)
+                raw.append(cur.substring(0, cur.length - 1))
+                updateComposing()
+            }
+            return
+        }
+        val sel = ic.getSelectedText(0)
+        if (!sel.isNullOrEmpty()) {
+            ic.commitText("", 1)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        }
+        updateAutoCap()
+    }
+
+    override fun onDeleteRepeat() = sendDel()
+
+    override fun onCursor(steps: Int) {
+        commitComposing()
+        val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
+        repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
+    }
+
+    override fun onSpaceLong() {
+        getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+    }
+
+    override fun feedback(k: Key) {
+        when (P.vibrate(this)) {
+            "light" -> vib(12, 60)
+            "medium" -> vib(20, 140)
+            "strong" -> vib(32, 255)
+        }
+        if (P.sound(this)) {
+            val am = getSystemService(AudioManager::class.java)
+            val fx = when (k.code) {
+                Key.DEL -> AudioManager.FX_KEYPRESS_DELETE
+                Key.SPACE -> AudioManager.FX_KEYPRESS_SPACEBAR
+                Key.ENTER -> AudioManager.FX_KEYPRESS_RETURN
+                else -> AudioManager.FX_KEYPRESS_STANDARD
+            }
+            am?.playSoundEffect(fx, -1f)
+        }
+    }
+
+    private fun vib(ms: Long, amp: Int) {
+        val v = vibrator ?: return
+        try {
+            if (v.hasAmplitudeControl()) v.vibrate(VibrationEffect.createOneShot(ms, amp))
+            else v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun readClip() {
+        if (!P.clipOn(this)) return
+        try {
+            val cm = getSystemService(ClipboardManager::class.java) ?: return
+            val clipData = cm.primaryClip ?: return
+            val desc = clipData.description
+            if (Build.VERSION.SDK_INT >= 24 && desc?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return
+            if (clipData.itemCount == 0) return
+            val t = clipData.getItemAt(0).coerceToText(this)?.toString() ?: return
+            if (t.isBlank()) return
+            if (t != lastClip) {
+                lastClip = t
+                lastClipTime = System.currentTimeMillis()
+                ClipStore.add(this, t)
+                updateClipChip()
+            }
+        } catch (e: Exception) {
+        }
+    }
+
+    private fun updateClipChip() {
+        val recent = lastClip.isNotEmpty() && System.currentTimeMillis() - lastClipTime < 90_000
+        bar?.setClip(if (recent) lastClip else null)
+    }
+}

@@ -1,0 +1,247 @@
+package com.gin.ginboard
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.provider.Settings
+import android.view.Gravity
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.app.AppCompatActivity
+
+class SettingsActivity : AppCompatActivity() {
+    private val refreshers = mutableListOf<() -> Unit>()
+    private lateinit var body: LinearLayout
+    private val bg = 0xFF000000.toInt()
+    private val card = 0xFF1E1E1E.toInt()
+    private val text = 0xFFF2F2F2.toInt()
+    private val sub = 0xFF9A9AA0.toInt()
+    private val green = 0xFF34C759.toInt()
+    private val red = 0xFFF0524A.toInt()
+    private var accent = ACCENTS[0]
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        accent = ACCENTS[P.accent(this)]
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.setBackgroundColor(bg)
+        body = LinearLayout(this)
+        body.orientation = LinearLayout.VERTICAL
+        body.setPadding(dp(14), dp(8), dp(14), dp(28))
+        val sc = ScrollView(this)
+        sc.addView(body)
+        root.addView(sc, lp(MATCH, 0, 1f))
+        setContentView(root)
+        build()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshers.forEach { it() }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) refreshers.forEach { it() }
+    }
+
+    private fun enabled(): Boolean {
+        val imm = getSystemService(InputMethodManager::class.java) ?: return false
+        return imm.enabledInputMethodList.any { it.packageName == packageName }
+    }
+
+    private fun current(): Boolean {
+        val id = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD) ?: return false
+        return id.startsWith("$packageName/")
+    }
+
+    private fun build() {
+        body.addView(tv("Ginboard", 32f, text, true).apply { setPadding(dp(10), dp(28), dp(10), 0) })
+        body.addView(
+            tv(tr("Bàn phím tiếng Việt Telex / VNI", "Vietnamese keyboard · Telex / VNI"), 15f, sub).apply {
+                setPadding(dp(10), dp(4), dp(10), dp(8))
+            }
+        )
+
+        val start = section(tr("Bắt đầu", "Get started"))
+        status(start, tr("1. Bật Ginboard", "1. Enable Ginboard"), tr("Bật Ginboard trong danh sách bàn phím", "Turn on Ginboard in the keyboard list"), { enabled() }) {
+            open(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS))
+        }
+        status(start, tr("2. Chọn Ginboard", "2. Select Ginboard"), tr("Đặt Ginboard làm bàn phím đang dùng", "Make Ginboard the current keyboard"), { current() }) {
+            getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
+        }
+        val test = EditText(this)
+        test.hint = tr("Gõ thử ở đây…", "Try typing here…")
+        test.setTextColor(text)
+        test.setHintTextColor(sub)
+        test.background = roundBg(0xFF2C2C2E.toInt(), dpf(12))
+        test.setPadding(dp(14), dp(12), dp(14), dp(12))
+        start.addView(test, lp(MATCH, WRAP).apply { setMargins(0, dp(8), 0, dp(6)) })
+
+        val typing = section(tr("Gõ tiếng Việt", "Vietnamese typing"))
+        choice(typing, tr("Kiểu gõ", "Input method"), arrayOf("Telex", "VNI"), arrayOf("telex", "vni"), "mode", "telex")
+        choice(
+            typing, tr("Đặt dấu", "Tone placement"),
+            arrayOf(tr("Kiểu cũ: hòa, thủy, khỏe", "Classic: hòa, thủy, khỏe"), tr("Kiểu mới: hoà, thuỷ, khoẻ", "Modern: hoà, thuỷ, khoẻ")),
+            arrayOf("old", "new"), "toneStyle", "old"
+        ) { P.put(this, "modern", it == "new") }
+        toggle(typing, tr("Gợi ý từ", "Word suggestions"), tr("Hiện từ gợi ý trên thanh công cụ", "Show suggestions in the toolbar"), "suggest", true)
+        toggle(typing, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
+        toggle(typing, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
+        toggle(typing, tr("Vuốt phím cách để di chuyển con trỏ", "Swipe space to move cursor"), null, "spaceCursor", true)
+
+        val look = section(tr("Giao diện", "Appearance"))
+        choice(
+            look, tr("Chủ đề", "Theme"),
+            arrayOf(tr("Tối", "Dark"), tr("Sáng", "Light"), tr("Theo máy", "Follow system")),
+            arrayOf("dark", "light", "system"), "theme", "dark"
+        )
+        val colorNames = if (Lang.en(this)) arrayOf("Blue", "Purple", "Green", "Orange", "Pink", "Teal")
+        else arrayOf("Xanh dương", "Tím", "Xanh lá", "Cam", "Hồng", "Xanh ngọc")
+        choice(look, tr("Màu nhấn", "Accent color"), colorNames, arrayOf("0", "1", "2", "3", "4", "5"), "accentS", "0") {
+            P.put(this, "accent", it.toInt())
+            recreate()
+        }
+        toggle(look, tr("Hàng số trên cùng", "Number row"), null, "numRow", true)
+        choice(
+            look, tr("Chiều cao bàn phím", "Keyboard height"),
+            arrayOf(tr("Thấp", "Short"), tr("Vừa", "Medium"), tr("Cao", "Tall")), arrayOf("s", "m", "l"), "height", "m"
+        )
+        toggle(look, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
+
+        val fb = section(tr("Phản hồi khi gõ", "Feedback"))
+        choice(
+            fb, tr("Rung", "Vibration"),
+            arrayOf(tr("Tắt", "Off"), tr("Nhẹ", "Light"), tr("Vừa", "Medium"), tr("Mạnh", "Strong")),
+            arrayOf("off", "light", "medium", "strong"), "vibrate", "light"
+        )
+        toggle(fb, tr("Âm thanh khi gõ", "Key sound"), null, "sound", false)
+
+        val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
+        toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
+        link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
+            AlertDialog.Builder(this)
+                .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))
+                .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
+                    ClipStore.clearAll(this)
+                    toast(tr("Đã xóa", "Cleared"))
+                }
+                .setNegativeButton(tr("Hủy", "Cancel"), null)
+                .show()
+        }
+
+        val other = section(tr("Khác", "Other"))
+        choice(
+            other, tr("Ngôn ngữ ứng dụng", "App language"),
+            arrayOf(tr("Tự động (theo máy)", "Automatic"), "Tiếng Việt", "English"), arrayOf("auto", "vi", "en"), "uiLang", "auto"
+        ) { recreate() }
+        val ver = try {
+            packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+        } catch (e: Exception) {
+            ""
+        }
+        link(other, tr("Phiên bản", "Version"), { ver }) {}
+        link(other, tr("Kiểm tra bản mới", "Check for updates"), { tr("Mở trang tải bản mới nhất", "Open the latest release page") }) {
+            open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Gin025/Ginboard/releases/latest")))
+        }
+    }
+
+    private fun open(i: Intent) {
+        try {
+            startActivity(i)
+        } catch (e: Exception) {
+            toast(tr("Không mở được", "Could not open"))
+        }
+    }
+
+    private fun section(title: String): LinearLayout {
+        body.addView(tv(title, 14f, accent, true).apply { setPadding(dp(10), dp(20), dp(10), dp(8)) })
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = roundBg(card, dpf(24))
+        c.setPadding(dp(20), dp(6), dp(14), dp(6))
+        body.addView(c, lp(MATCH, WRAP))
+        return c
+    }
+
+    private fun baseRow(parent: LinearLayout, title: String): Triple<LinearLayout, TextView, LinearLayout> {
+        val r = LinearLayout(this)
+        r.orientation = LinearLayout.HORIZONTAL
+        r.gravity = Gravity.CENTER_VERTICAL
+        r.setPadding(0, dp(12), 0, dp(12))
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.addView(tv(title, 17f, text))
+        val s = tv("", 13f, accent)
+        col.addView(s)
+        r.addView(col, lp(0, WRAP, 1f))
+        parent.addView(r, lp(MATCH, WRAP))
+        return Triple(r, s, col)
+    }
+
+    private fun toggle(parent: LinearLayout, title: String, desc: String?, key: String, def: Boolean) {
+        val (r, s, _) = baseRow(parent, title)
+        if (desc == null) s.visibility = android.view.View.GONE else {
+            s.text = desc
+            s.setTextColor(sub)
+        }
+        val sw = makeSwitch(accent)
+        sw.isChecked = P.b(this, key, def)
+        sw.setOnCheckedChangeListener { _, on -> P.put(this, key, on) }
+        r.addView(sw)
+        r.setOnClickListener { sw.toggle() }
+    }
+
+    private fun choice(
+        parent: LinearLayout, title: String, names: Array<String>, values: Array<String>,
+        key: String, def: String, after: ((String) -> Unit)? = null
+    ) {
+        val (r, s, _) = baseRow(parent, title)
+        val cur = { values.indexOf(P.s(this, key, def)).coerceAtLeast(0) }
+        val upd = { s.text = names[cur()] }
+        upd()
+        refreshers.add(upd)
+        r.setOnClickListener {
+            AlertDialog.Builder(this)
+                .setTitle(title)
+                .setSingleChoiceItems(names, cur()) { d, w ->
+                    d.dismiss()
+                    P.put(this, key, values[w])
+                    upd()
+                    after?.invoke(values[w])
+                }
+                .setNegativeButton(tr("Hủy", "Cancel"), null)
+                .show()
+        }
+    }
+
+    private fun link(parent: LinearLayout, title: String, subText: () -> String, onClick: () -> Unit) {
+        val (r, s, _) = baseRow(parent, title)
+        val upd = { s.text = subText() }
+        upd()
+        refreshers.add(upd)
+        r.setOnClickListener { onClick() }
+    }
+
+    private fun status(parent: LinearLayout, title: String, desc: String, ok: () -> Boolean, onClick: () -> Unit) {
+        val (r, s, col) = baseRow(parent, title)
+        col.addView(tv(desc, 12f, sub))
+        val upd = {
+            if (ok()) {
+                s.text = tr("✓ Đã xong", "✓ Done")
+                s.setTextColor(green)
+            } else {
+                s.text = tr("✗ Chưa xong – bấm để làm", "✗ Not yet – tap to do it")
+                s.setTextColor(red)
+            }
+        }
+        upd()
+        refreshers.add(upd)
+        r.setOnClickListener { onClick() }
+    }
+}
