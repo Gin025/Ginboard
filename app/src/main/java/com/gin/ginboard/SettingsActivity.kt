@@ -197,7 +197,11 @@ class SettingsActivity : AppCompatActivity() {
         toggle(fb, tr("Nhấn giữ phím cách để đổi ngôn ngữ", "Long-press space to switch language"), tr("Tắt để không lỡ tay đổi sang tiếng Anh", "Turn off to avoid switching by accident"), "spaceLong", true)
 
         val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
-        toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
+        toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), null, "clipOn", true)
+        toggle(
+            cb, tr("Lưu cả mật khẩu, mục nhạy cảm", "Keep passwords and sensitive items"),
+            tr("Hiện dạng •••••••• trong danh sách, chạm vẫn dán đúng", "Shown as •••••••• in the list, tap still pastes it"), "clipSecret", false
+        )
         link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))

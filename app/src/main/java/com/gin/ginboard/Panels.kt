@@ -16,7 +16,7 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ClipItem(val text: String, var pin: Boolean, val time: Long)
+class ClipItem(val text: String, var pin: Boolean, val time: Long, val secret: Boolean = false)
 
 object ClipStore {
     const val IMG = "\u0001img:"
@@ -97,7 +97,7 @@ object ClipStore {
             val a = JSONArray(P.s(c, "clips", "[]"))
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                val it = ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"))
+                val it = ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"), o.optBoolean("s"))
                 out.add(it)
             }
         } catch (e: Exception) {
@@ -107,7 +107,7 @@ object ClipStore {
 
     private fun save(c: Context, list: List<ClipItem>) {
         val a = JSONArray()
-        for (it in list) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time))
+        for (it in list) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
         c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().putString("clips", a.toString()).apply()
         try {
             val used = list.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
@@ -117,12 +117,14 @@ object ClipStore {
         }
     }
 
-    fun add(c: Context, text: String) {
+    fun isSecret(c: Context, text: String) = load(c).any { it.text == text && it.secret }
+
+    fun add(c: Context, text: String, secret: Boolean = false) {
         if (text.isBlank()) return
         val list = load(c)
         val old = list.firstOrNull { it.text == text }
         list.remove(old)
-        list.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis()))
+        list.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis(), secret || old?.secret == true))
         save(c, list)
     }
 
@@ -439,6 +441,7 @@ class ClipPanel(
 
     private fun kind(t: String): String? {
         if (ClipStore.isImg(t)) return context.tr("🖼 Hình ảnh", "🖼 Image")
+        if (ClipStore.isSecret(context, t)) return context.tr("🔒 Nhạy cảm", "🔒 Sensitive")
         val s = t.trim()
         return when {
             Regex("^(https?://|www\\.)\\S+$").matches(s) -> context.tr("🔗 Đường link", "🔗 URL")
@@ -484,7 +487,7 @@ class ClipPanel(
             iv.layoutParams = lp(MATCH, if (th.samsung) MATCH else context.dp(90))
             iv
         } else {
-            val tt = context.tv(item.text, 14f, th.text)
+            val tt = context.tv(if (item.secret) "••••••••" else item.text, 14f, th.text)
             tt.maxLines = if (th.samsung) 5 else 3
             tt.ellipsize = TextUtils.TruncateAt.END
             tt
@@ -750,6 +753,7 @@ class Smartbar(
         chipText = text ?: ""
         val one = chipText.replace('\n', ' ').trim()
         clipText.text = if (ClipStore.isImg(chipText)) context.tr("🖼 Hình ảnh vừa sao chép", "🖼 Copied image")
+        else if (chipText.isNotEmpty() && ClipStore.isSecret(context, chipText)) context.tr("🔒 Mục nhạy cảm vừa sao chép", "🔒 Copied sensitive item")
         else if (one.length > 40) one.take(40) + "…" else one
         refreshMode()
     }

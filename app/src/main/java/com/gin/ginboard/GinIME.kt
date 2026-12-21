@@ -850,7 +850,8 @@ class GinIME : InputMethodService(), KbListener {
             val cm = getSystemService(ClipboardManager::class.java) ?: return
             val clipData = cm.primaryClip ?: return
             val desc = clipData.description
-            if (Build.VERSION.SDK_INT >= 24 && desc?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true) return
+            val secret = Build.VERSION.SDK_INT >= 24 && desc?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
+            if (secret && !P.clipSecret(this)) return
             if (clipData.itemCount == 0) return
             val item0 = clipData.getItemAt(0)
             val uri = item0.uri
@@ -882,7 +883,7 @@ class GinIME : InputMethodService(), KbListener {
             run {
                 lastClip = t
                 lastClipTime = System.currentTimeMillis()
-                ClipStore.add(this, t)
+                ClipStore.add(this, t, secret)
                 updateClipChip()
             }
         } catch (e: Exception) {
