@@ -21,7 +21,7 @@ public final class VietEngine {
 
     static {
         for (String s : ("|b|c|ch|d|đ|g|gh|gi|h|k|kh|l|m|n|ng|ngh|nh|p|ph|qu|r|s|t|th|tr|v|x").split("\\|", -1)) INITIALS.add(s);
-        for (String s : ("|c|ch|m|n|ng|nh|p|t").split("\\|", -1)) FINALS.add(s);
+        for (String s : ("|c|ch|k|m|n|ng|nh|p|t").split("\\|", -1)) FINALS.add(s);
         String[] cl = ("a ă â e ê i o ô ơ u ư y ai ao au ay âu ây eo êu ia iê iu oa oă oe oi ôi ơi oo ua uâ uê ui uô uơ uy ưa ưi ươ ưu yê "
                 + "iêu yêu oai oao oay oeo uây uôi uya uyê uyu ươi ươu").split(" ");
         for (String s : cl) {
@@ -285,6 +285,21 @@ public final class VietEngine {
             st.literal = true;
             return true;
         }
+        int n = st.size() - 1;
+        boolean vowel = false;
+        for (int i = 0; i < st.size(); i++) if ("aăâeêioôơuưy".indexOf(base(st.get(i))) >= 0) vowel = true;
+        if (!vowel && n > 0) {
+            if (st.get(n) == 'd') {
+                st.set(n, 'đ');
+                return true;
+            }
+            if (st.get(n) == 'đ') {
+                st.set(n, 'd');
+                st.add(lit, up);
+                st.literal = true;
+                return true;
+            }
+        }
         return false;
     }
 
@@ -339,6 +354,8 @@ public final class VietEngine {
                 st.add(c, up);
             }
         }
+        int z = st.size();
+        if (!st.literal && z >= 2 && st.get(z - 1) == 'ơ' && st.get(z - 2) == 'ư') st.set(z - 2, 'u');
         String s = st.str();
         if (st.literal) return render(st, -1);
         int[] cl = cluster(s);

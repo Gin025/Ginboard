@@ -14,6 +14,12 @@ public class T {
     public static void main(String[] a) {
         int T = VietEngine.TELEX, V = VietEngine.VNI;
         t("vieetj", T, false, "việt");
+        t("thuowr", T, false, "thuở");
+        t("nguowif", T, false, "người");
+        t("vndd", T, false, "vnđ");
+        t("Ddawks", T, false, "Đắk");
+        t("www", T, false, "ww");
+        t("aww", T, false, "aw");
         t("Vieetj", T, false, "Việt");
         t("VIEETJ", T, false, "VIỆT");
         t("nguwowif", T, false, "người");
