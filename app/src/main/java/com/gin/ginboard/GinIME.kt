@@ -112,6 +112,7 @@ class GinIME : InputMethodService(), KbListener {
         k.keyHdp = P.keyH(this)
         k.preview = P.preview(this)
         k.spaceMode = P.spaceSwipe(this)
+        k.spaceLongLang = P.spaceLong(this)
         k.rowCount = if (P.numRow(this)) 5 else 4
         kb = k
         val f = FrameLayout(this)

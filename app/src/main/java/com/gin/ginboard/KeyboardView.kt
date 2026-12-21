@@ -31,6 +31,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     var keyHdp = 52
     var preview = true
     var spaceMode = "cursor"
+    var spaceLongLang = true
     var spaceLabel = ""
         set(v) {
             field = v
@@ -282,7 +283,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 if (preview) showPreview(k)
                 if (k.alts.isNotEmpty()) h.postDelayed(longR, 330)
             }
-            Key.SPACE -> h.postDelayed(longR, 600)
+            Key.SPACE -> if (spaceLongLang) h.postDelayed(longR, 600)
             Key.DEL -> {
                 l.onSpecial(k)
                 h.postDelayed(repeatR, 400)

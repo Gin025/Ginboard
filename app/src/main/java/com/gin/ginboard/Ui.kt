@@ -75,6 +75,7 @@ object P {
     fun autoCap(c: Context) = b(c, "autoCap", true)
     fun dblSpace(c: Context) = b(c, "dblSpace", true)
     fun spaceCursor(c: Context) = b(c, "spaceCursor", true)
+    fun spaceLong(c: Context) = b(c, "spaceLong", true)
     fun spaceSwipe(c: Context) = s(c, "spaceSwipe", if (spaceCursor(c)) "cursor" else "off")
     fun suggest(c: Context) = b(c, "suggest", true)
     fun preview(c: Context) = b(c, "preview", true)

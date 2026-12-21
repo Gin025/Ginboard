@@ -194,6 +194,7 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf(tr("Di chuyển con trỏ", "Move cursor"), tr("Đổi ngôn ngữ", "Switch language"), tr("Tắt", "Off")),
             arrayOf("cursor", "lang", "off"), "spaceSwipe", P.spaceSwipe(this)
         )
+        toggle(fb, tr("Nhấn giữ phím cách để đổi ngôn ngữ", "Long-press space to switch language"), tr("Tắt để không lỡ tay đổi sang tiếng Anh", "Turn off to avoid switching by accident"), "spaceLong", true)
 
         val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
         toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
