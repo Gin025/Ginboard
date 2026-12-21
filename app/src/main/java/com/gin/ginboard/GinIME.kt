@@ -45,6 +45,15 @@ class GinIME : InputMethodService(), KbListener {
     private var noCompose = false
     private var direct = true
     private var shown = ""
+    private var curPos = -1
+    private val expect = ArrayDeque<Int>()
+
+    private fun track(delta: Int) {
+        if (curPos < 0) return
+        curPos = maxOf(0, curPos + delta)
+        expect.addLast(curPos)
+        while (expect.size > 60) expect.removeFirst()
+    }
     private var comma = ","
     private var lastSpaceTime = 0L
     private var lastClip = ""
@@ -215,6 +224,8 @@ class GinIME : InputMethodService(), KbListener {
         composing = ""
         shown = ""
         direct = !P.underline(this)
+        curPos = if (info.initialSelStart >= 0 && info.initialSelStart == info.initialSelEnd) info.initialSelStart else -1
+        expect.clear()
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
         noCompose = cls != InputType.TYPE_CLASS_TEXT ||
@@ -254,10 +265,14 @@ class GinIME : InputMethodService(), KbListener {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         if (direct) {
-            if (raw.isNotEmpty()) {
-                val ic = currentInputConnection
-                val before = ic?.getTextBeforeCursor(shown.length, 0)?.toString()
-                if (before != shown) {
+            val idx = expect.indexOf(newSelStart)
+            if (idx >= 0) {
+                repeat(idx + 1) { expect.removeFirst() }
+            } else if (curPos < 0 || newSelStart != curPos) {
+                val wasUnknown = curPos < 0
+                curPos = newSelStart
+                expect.clear()
+                if (raw.isNotEmpty() && !wasUnknown) {
                     raw.setLength(0)
                     composing = ""
                     shown = ""
@@ -317,7 +332,7 @@ class GinIME : InputMethodService(), KbListener {
         val h = panelHeight()
         when (name) {
             "emoji" -> if (emoji == null) {
-                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1) }, { sendDel() }, { showPanel("kb") })
+                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1); track(s.length) }, { sendDel() }, { showPanel("kb") })
                 emoji = v
                 f.addView(v, FrameLayout.LayoutParams(MATCH, h))
             }
@@ -566,6 +581,7 @@ class GinIME : InputMethodService(), KbListener {
             ic.finishComposingText()
         }
         ic.commitText(" ", 1)
+        track(1)
         raw.setLength(0)
         composing = ""
         bar?.showSuggestions(emptyList())
@@ -581,15 +597,6 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun updateComposing() {
         val ic = currentInputConnection ?: return
-        if (direct && shown.isNotEmpty()) {
-            val before = ic.getTextBeforeCursor(shown.length, 0)?.toString()
-            if (before != shown) {
-                val last = raw.last()
-                raw.setLength(0)
-                raw.append(last)
-                shown = ""
-            }
-        }
         composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
         if (P.suggest(this) && !noCompose) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
@@ -603,6 +610,7 @@ class GinIME : InputMethodService(), KbListener {
         if (shown.length > p) ic.deleteSurroundingText(shown.length - p, 0)
         if (t.length > p) ic.commitText(t.substring(p), 1)
         ic.endBatchEdit()
+        if (shown.length != p || t.length != p) track((t.length - p) - (shown.length - p))
         shown = t
     }
 
@@ -644,6 +652,7 @@ class GinIME : InputMethodService(), KbListener {
         } else {
             commitComposing()
             ic.commitText(text, 1)
+            track(text.length)
         }
         if (page == Layouts.LETTERS && shift == 1) {
             shift = 0
@@ -676,9 +685,11 @@ class GinIME : InputMethodService(), KbListener {
                 ) {
                     ic?.deleteSurroundingText(1, 0)
                     ic?.commitText(". ", 1)
+                    track(1)
                     lastSpaceTime = 0L
                 } else {
                     ic?.commitText(" ", 1)
+                    track(1)
                     lastSpaceTime = now
                 }
                 updateAutoCap()
@@ -736,6 +747,7 @@ class GinIME : InputMethodService(), KbListener {
             return
         }
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+        track(-1)
         updateAutoCap()
     }
 

@@ -171,6 +171,7 @@ public final class VietEngine {
         if (st.standaloneW >= 0 && st.standaloneW == st.size() - 1 && st.get(st.standaloneW) == 'ư') {
             st.set(st.standaloneW, lit);
             st.standaloneW = -1;
+            st.literal = true;
             return true;
         }
         int[] cl = cluster(s);
@@ -295,6 +296,10 @@ public final class VietEngine {
             char c = Character.toLowerCase(ch);
             boolean up = Character.isUpperCase(ch);
             if (!Character.isLetterOrDigit(c)) return raw;
+            if (st.literal) {
+                st.add(c, up);
+                continue;
+            }
             int[] dt = decompose(c);
             if (dt != null) {
                 st.add((char) dt[0], up);
