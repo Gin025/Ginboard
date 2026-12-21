@@ -114,6 +114,10 @@ class SettingsActivity : AppCompatActivity() {
             arrayOf("old", "new"), "toneStyle", "old"
         ) { P.put(this, "modern", it == "new") }
         toggle(typing, tr("Gợi ý từ", "Word suggestions"), tr("Hiện từ gợi ý trên thanh công cụ", "Show suggestions in the toolbar"), "suggest", true)
+        toggle(
+            typing, tr("Gạch chân chữ đang gõ", "Underline word being typed"),
+            tr("Tắt để gõ ổn định hơn trên Chrome và trang web", "Turn off for steadier typing in Chrome and web pages"), "underline", false
+        )
         toggle(typing, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
         toggle(typing, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
 
