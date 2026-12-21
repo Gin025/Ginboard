@@ -200,7 +200,11 @@ class SettingsActivity : AppCompatActivity() {
         toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), null, "clipOn", true)
         toggle(
             cb, tr("Lưu cả mật khẩu, mục nhạy cảm", "Keep passwords and sensitive items"),
-            tr("Hiện dạng •••••••• trong danh sách, chạm vẫn dán đúng", "Shown as •••••••• in the list, tap still pastes it"), "clipSecret", false
+            tr("Mật khẩu chép từ app quản lý mật khẩu, mã OTP...", "Passwords from password managers, OTP codes..."), "clipSecret", false
+        )
+        toggle(
+            cb, tr("Che mục nhạy cảm", "Hide sensitive items"),
+            tr("Hiện dạng ••••••••, chạm vẫn dán đúng", "Shown as ••••••••, tap still pastes it"), "clipMask", true
         )
         link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
             AlertDialog.Builder(this)

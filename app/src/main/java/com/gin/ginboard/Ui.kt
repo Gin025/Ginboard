@@ -81,6 +81,7 @@ object P {
     fun preview(c: Context) = b(c, "preview", true)
     fun clipOn(c: Context) = b(c, "clipOn", true)
     fun clipSecret(c: Context) = b(c, "clipSecret", false)
+    fun clipMask(c: Context) = b(c, "clipMask", true)
     fun vi(c: Context) = b(c, "vi", true)
     fun accent(c: Context) = i(c, "accent", 0).coerceIn(0, ACCENTS.size - 1)
     fun emojiKey(c: Context) = b(c, "emojiKey", true)

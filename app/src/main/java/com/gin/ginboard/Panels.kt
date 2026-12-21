@@ -487,7 +487,7 @@ class ClipPanel(
             iv.layoutParams = lp(MATCH, if (th.samsung) MATCH else context.dp(90))
             iv
         } else {
-            val tt = context.tv(if (item.secret) "••••••••" else item.text, 14f, th.text)
+            val tt = context.tv(if (item.secret && P.clipMask(context)) "••••••••" else item.text, 14f, th.text)
             tt.maxLines = if (th.samsung) 5 else 3
             tt.ellipsize = TextUtils.TruncateAt.END
             tt
@@ -753,7 +753,7 @@ class Smartbar(
         chipText = text ?: ""
         val one = chipText.replace('\n', ' ').trim()
         clipText.text = if (ClipStore.isImg(chipText)) context.tr("🖼 Hình ảnh vừa sao chép", "🖼 Copied image")
-        else if (chipText.isNotEmpty() && ClipStore.isSecret(context, chipText)) context.tr("🔒 Mục nhạy cảm vừa sao chép", "🔒 Copied sensitive item")
+        else if (chipText.isNotEmpty() && P.clipMask(context) && ClipStore.isSecret(context, chipText)) context.tr("🔒 Mục nhạy cảm vừa sao chép", "🔒 Copied sensitive item")
         else if (one.length > 40) one.take(40) + "…" else one
         refreshMode()
     }
