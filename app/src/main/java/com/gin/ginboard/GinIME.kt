@@ -111,7 +111,7 @@ class GinIME : InputMethodService(), KbListener {
         k.theme = th
         k.keyHdp = P.keyH(this)
         k.preview = P.preview(this)
-        k.spaceCursor = P.spaceCursor(this)
+        k.spaceMode = P.spaceSwipe(this)
         k.rowCount = if (P.numRow(this)) 5 else 4
         kb = k
         val f = FrameLayout(this)
@@ -787,6 +787,12 @@ class GinIME : InputMethodService(), KbListener {
         commitComposing()
         val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
         repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
+    }
+
+    override fun onSpaceSwipe() {
+        commitComposing()
+        toggleLang()
+        toast(if (vi) "Tiếng Việt" else "English")
     }
 
     override fun onSpaceLong() {

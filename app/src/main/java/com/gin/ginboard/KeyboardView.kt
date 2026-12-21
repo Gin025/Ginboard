@@ -20,6 +20,7 @@ interface KbListener {
     fun onSpecial(k: Key)
     fun onDeleteRepeat()
     fun onCursor(steps: Int)
+    fun onSpaceSwipe()
     fun onSpaceLong()
     fun feedback(k: Key)
 }
@@ -29,7 +30,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     var rowCount = 5
     var keyHdp = 52
     var preview = true
-    var spaceCursor = true
+    var spaceMode = "cursor"
     var spaceLabel = ""
         set(v) {
             field = v
@@ -78,6 +79,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private var spaceStartX = 0f
     private var spaceLastX = 0f
     private var spaceMoved = false
+    private var spaceSwiped = false
     private val h = Handler(Looper.getMainLooper())
     private val longR = Runnable { onLong() }
     private val repeatR = object : Runnable {
@@ -270,6 +272,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         activeId = id
         longFired = false
         spaceMoved = false
+        spaceSwiped = false
         spaceStartX = x
         spaceLastX = x
         l.feedback(k)
@@ -293,7 +296,18 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             selectAlt(x, y)
             return
         }
-        if (k.code == Key.SPACE && spaceCursor) {
+        if (k.code == Key.SPACE && spaceMode == "lang") {
+            if (!spaceMoved && abs(x - spaceStartX) > context.dpf(16)) {
+                spaceMoved = true
+                h.removeCallbacks(longR)
+            }
+            if (spaceMoved && !spaceSwiped && abs(x - spaceStartX) > context.dpf(48)) {
+                spaceSwiped = true
+                l.onSpaceSwipe()
+            }
+            return
+        }
+        if (k.code == Key.SPACE && spaceMode == "cursor") {
             val step = context.dpf(11)
             if (!spaceMoved && abs(x - spaceStartX) > context.dpf(16)) {
                 spaceMoved = true

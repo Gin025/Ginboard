@@ -185,7 +185,11 @@ class SettingsActivity : AppCompatActivity() {
         )
         toggle(fb, tr("Âm thanh khi gõ", "Key sound"), null, "sound", false)
         toggle(fb, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
-        toggle(fb, tr("Vuốt phím cách để di chuyển con trỏ", "Swipe space to move cursor"), null, "spaceCursor", true)
+        choice(
+            fb, tr("Vuốt trên phím cách", "Swipe on space bar"),
+            arrayOf(tr("Di chuyển con trỏ", "Move cursor"), tr("Đổi ngôn ngữ", "Switch language"), tr("Tắt", "Off")),
+            arrayOf("cursor", "lang", "off"), "spaceSwipe", P.spaceSwipe(this)
+        )
 
         val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
         toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), tr("Không lưu mật khẩu được đánh dấu nhạy cảm", "Sensitive items are skipped"), "clipOn", true)
