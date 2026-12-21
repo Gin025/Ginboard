@@ -441,7 +441,6 @@ class ClipPanel(
 
     private fun kind(t: String): String? {
         if (ClipStore.isImg(t)) return context.tr("🖼 Hình ảnh", "🖼 Image")
-        if (ClipStore.isSecret(context, t)) return context.tr("🔒 Nhạy cảm", "🔒 Sensitive")
         val s = t.trim()
         return when {
             Regex("^(https?://|www\\.)\\S+$").matches(s) -> context.tr("🔗 Đường link", "🔗 URL")
@@ -753,7 +752,7 @@ class Smartbar(
         chipText = text ?: ""
         val one = chipText.replace('\n', ' ').trim()
         clipText.text = if (ClipStore.isImg(chipText)) context.tr("🖼 Hình ảnh vừa sao chép", "🖼 Copied image")
-        else if (chipText.isNotEmpty() && P.clipMask(context) && ClipStore.isSecret(context, chipText)) context.tr("🔒 Mục nhạy cảm vừa sao chép", "🔒 Copied sensitive item")
+        else if (chipText.isNotEmpty() && P.clipMask(context) && ClipStore.isSecret(context, chipText)) "••••••••"
         else if (one.length > 40) one.take(40) + "…" else one
         refreshMode()
     }
