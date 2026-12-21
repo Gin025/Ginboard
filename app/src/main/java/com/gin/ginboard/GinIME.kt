@@ -786,6 +786,21 @@ class GinIME : InputMethodService(), KbListener {
 
     override fun onCursor(steps: Int) {
         commitComposing()
+        val ic = currentInputConnection ?: return
+        val et = try {
+            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        } catch (e: Exception) {
+            null
+        }
+        if (et?.text != null && et.selectionStart >= 0) {
+            val len = et.text.length
+            val cur = if (steps > 0) maxOf(et.selectionStart, et.selectionEnd) else minOf(et.selectionStart, et.selectionEnd)
+            var p = (cur + steps).coerceIn(0, len)
+            if (p in 1 until len && Character.isLowSurrogate(et.text[p])) p += if (steps > 0) 1 else -1
+            val abs = et.startOffset + p
+            ic.setSelection(abs, abs)
+            return
+        }
         val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
         repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
     }
