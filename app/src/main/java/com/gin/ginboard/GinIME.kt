@@ -56,8 +56,13 @@ class GinIME : InputMethodService(), KbListener {
     }
     private var comma = ","
     private var lastSpaceTime = 0L
-    private var lastClip = ""
-    private var lastClipTime = 0L
+    private val clipPrefs get() = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+    private var lastClip: String
+        get() = clipPrefs.getString("lastClip", "") ?: ""
+        set(v) { clipPrefs.edit().putString("lastClip", v).apply() }
+    private var lastClipTime: Long
+        get() = clipPrefs.getLong("lastClipTime", 0L)
+        set(v) { clipPrefs.edit().putLong("lastClipTime", v).apply() }
     private var vibrator: Vibrator? = null
     private val clipHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
