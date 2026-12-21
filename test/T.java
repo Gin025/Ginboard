@@ -48,7 +48,8 @@ public class T {
         t("cuar", T, false, "của");
         t("oans", T, false, "oán");
         t("chrome", T, false, "chrome");
-        t("google", T, false, "google");
+        t("google", T, false, "gôgle");
+        t("uowa", T, false, "ươa");
         t("facebook", T, false, "facebook");
         t("hello", T, false, "hello");
         t("tuyeenr", T, false, "tuyển");
