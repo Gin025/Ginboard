@@ -355,7 +355,10 @@ public final class VietEngine {
             }
         }
         int z = st.size();
-        if (!st.literal && z >= 2 && st.get(z - 1) == 'ơ' && st.get(z - 2) == 'ư') st.set(z - 2, 'u');
+        if (!st.literal && z >= 2 && st.get(z - 1) == 'ơ' && st.get(z - 2) == 'ư') {
+            String ini = st.str().substring(0, z - 2);
+            if (ini.equals("h") || ini.equals("th") || ini.equals("kh")) st.set(z - 2, 'u');
+        }
         String s = st.str();
         if (st.literal) return render(st, -1);
         int[] cl = cluster(s);
