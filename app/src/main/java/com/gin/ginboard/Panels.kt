@@ -141,6 +141,13 @@ object ClipStore {
     fun clearUnpinned(c: Context) = save(c, load(c).filter { it.pin })
 
     fun clearAll(c: Context) = save(c, emptyList())
+
+    fun clearSecret(c: Context): Int {
+        val list = load(c)
+        val keep = list.filter { !it.secret }
+        save(c, keep)
+        return list.size - keep.size
+    }
 }
 
 class EmojiPanel(

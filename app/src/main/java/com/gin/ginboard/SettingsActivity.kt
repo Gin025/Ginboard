@@ -206,6 +206,16 @@ class SettingsActivity : AppCompatActivity() {
             cb, tr("Che mục nhạy cảm", "Hide sensitive items"),
             tr("Hiện dạng ••••••••, chạm vẫn dán đúng", "Shown as ••••••••, tap still pastes it"), "clipMask", true
         )
+        link(cb, tr("Xóa mục nhạy cảm", "Clear sensitive items"), { tr("Mật khẩu, mã OTP đã lưu, kể cả mục đã ghim", "Saved passwords and codes, including pinned") }) {
+            AlertDialog.Builder(this)
+                .setMessage(tr("Xóa tất cả mục nhạy cảm trong bộ nhớ tạm?", "Clear all sensitive clipboard items?"))
+                .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
+                    val n = ClipStore.clearSecret(this)
+                    toast(tr("Đã xóa $n mục", "Cleared $n items"))
+                }
+                .setNegativeButton(tr("Hủy", "Cancel"), null)
+                .show()
+        }
         link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
             AlertDialog.Builder(this)
                 .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))
