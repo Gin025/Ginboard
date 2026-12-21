@@ -227,12 +227,12 @@ object Toolbar {
     )
 
     fun defaults(samsung: Boolean) =
-        if (samsung) listOf("emoji", "clip", "lang", "edit", "mic", "settings", "more", "hide")
-        else listOf("undo", "redo", "clip", "emoji", "lang", "hide", "edit", "more", "settings", "mic")
+        if (samsung) listOf("emoji", "clip", "edit", "mic", "settings", "more", "hide")
+        else listOf("undo", "redo", "clip", "emoji", "hide", "edit", "more", "settings", "mic")
 
     private fun key(samsung: Boolean) = if (samsung) "tb_1" else "tb_2"
 
-    private val ADDED_LATER = listOf("mic", "lang")
+    private val ADDED_LATER = listOf("mic")
 
     fun get(c: Context, samsung: Boolean): List<String> {
         val raw = P.s(c, key(samsung), "")
