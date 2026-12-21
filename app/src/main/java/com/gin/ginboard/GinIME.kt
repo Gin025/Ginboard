@@ -740,9 +740,34 @@ class GinIME : InputMethodService(), KbListener {
                 bar?.showSuggestions(emptyList())
                 updateAutoCap()
             } else {
-                raw.setLength(0)
-                raw.append(cur.substring(0, cur.length - 1))
-                updateComposing()
+                val target = cur.substring(0, cur.length - 1)
+                val mode = if (vi) P.typeMode(this) else VietEngine.OFF
+                val modern = P.modern(this)
+                val pop = raw.substring(0, raw.length - 1)
+                when {
+                    VietEngine.process(target, mode, modern) == target -> {
+                        raw.setLength(0)
+                        raw.append(target)
+                        updateComposing()
+                    }
+                    VietEngine.process(pop, mode, modern) == target -> {
+                        raw.setLength(0)
+                        raw.append(pop)
+                        updateComposing()
+                    }
+                    else -> {
+                        if (direct) {
+                            replaceShown(target)
+                        } else {
+                            ic.setComposingText(target, 1)
+                            ic.finishComposingText()
+                        }
+                        raw.setLength(0)
+                        composing = ""
+                        shown = ""
+                        bar?.showSuggestions(emptyList())
+                    }
+                }
             }
             return
         }
