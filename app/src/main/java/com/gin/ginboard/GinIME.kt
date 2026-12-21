@@ -222,8 +222,7 @@ class GinIME : InputMethodService(), KbListener {
             variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
             variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
             variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
-            variation == InputType.TYPE_TEXT_VARIATION_URI
+            variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
         val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
         comma = when (variation) {
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> if (cls == InputType.TYPE_CLASS_TEXT) "@" else ","
@@ -258,7 +257,7 @@ class GinIME : InputMethodService(), KbListener {
             if (raw.isNotEmpty()) {
                 val ic = currentInputConnection
                 val before = ic?.getTextBeforeCursor(shown.length, 0)?.toString()
-                if (newSelStart != newSelEnd || before != shown) {
+                if (before != shown) {
                     raw.setLength(0)
                     composing = ""
                     shown = ""
