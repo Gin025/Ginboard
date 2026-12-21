@@ -144,7 +144,7 @@ object ClipStore {
 
     fun clearSecret(c: Context): Int {
         val list = load(c)
-        val keep = list.filter { !it.secret }
+        val keep = list.filter { !it.secret || it.pin }
         save(c, keep)
         return list.size - keep.size
     }
