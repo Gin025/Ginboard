@@ -118,6 +118,10 @@ class SettingsActivity : AppCompatActivity() {
             typing, tr("Gạch chân chữ đang gõ", "Underline word being typed"),
             tr("Tắt để gõ ổn định hơn trên Chrome và trang web", "Turn off for steadier typing in Chrome and web pages"), "underline", false
         )
+        toggle(
+            typing, tr("Trả lại phím gốc khi gõ sai từ", "Restore keys for invalid words"),
+            tr("Bật: gõ google không thành gôgle. Tắt: giữ dấu như Unikey", "On: google stays as typed. Off: keep marks like Unikey"), "strict", false
+        )
         toggle(typing, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
         toggle(typing, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
 

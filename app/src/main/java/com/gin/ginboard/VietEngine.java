@@ -304,6 +304,10 @@ public final class VietEngine {
     }
 
     public static String process(String raw, int mode, boolean modernTone) {
+        return process(raw, mode, modernTone, false);
+    }
+
+    public static String process(String raw, int mode, boolean modernTone, boolean strict) {
         if (mode == OFF || raw.isEmpty()) return raw;
         St st = new St();
         for (int k = 0; k < raw.length(); k++) {
@@ -363,13 +367,13 @@ public final class VietEngine {
         if (st.literal) return render(st, -1);
         int[] cl = cluster(s);
         if (cl == null) {
-            if (st.tone != 0) return keepPrev(raw, mode, modernTone);
+            if (st.tone != 0) return strict ? raw : keepPrev(raw, mode, modernTone);
             return render(st, -1);
         }
         String init = s.substring(0, cl[0]);
         String vow = s.substring(cl[0], cl[1]);
         String fin = s.substring(cl[1]);
-        if (!INITIALS.contains(init) || !FINALS.contains(fin) || !CLUSTERS.contains(vow)) return keepPrev(raw, mode, modernTone);
+        if (!INITIALS.contains(init) || !FINALS.contains(fin) || !CLUSTERS.contains(vow)) return strict ? raw : keepPrev(raw, mode, modernTone);
         if (st.tone == 0) return render(st, -1);
         return render(st, cl[0] + tonePos(vow, !fin.isEmpty(), modernTone));
     }

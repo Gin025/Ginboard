@@ -602,7 +602,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun updateComposing() {
         val ic = currentInputConnection ?: return
-        composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this)) else raw.toString()
+        composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
         if (P.suggest(this) && !noCompose) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
     }
@@ -748,14 +748,15 @@ class GinIME : InputMethodService(), KbListener {
                 val target = cur.substring(0, cur.length - 1)
                 val mode = if (vi) P.typeMode(this) else VietEngine.OFF
                 val modern = P.modern(this)
+                val strict = P.strict(this)
                 val pop = raw.substring(0, raw.length - 1)
                 when {
-                    VietEngine.process(target, mode, modern) == target -> {
+                    VietEngine.process(target, mode, modern, strict) == target -> {
                         raw.setLength(0)
                         raw.append(target)
                         updateComposing()
                     }
-                    VietEngine.process(pop, mode, modern) == target -> {
+                    VietEngine.process(pop, mode, modern, strict) == target -> {
                         raw.setLength(0)
                         raw.append(pop)
                         updateComposing()

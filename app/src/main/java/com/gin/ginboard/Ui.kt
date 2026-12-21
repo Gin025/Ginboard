@@ -67,6 +67,7 @@ object P {
     fun typeMode(c: Context) = if (s(c, "mode", "telex") == "vni") VietEngine.VNI else VietEngine.TELEX
     fun modern(c: Context) = b(c, "modern", false)
     fun underline(c: Context) = b(c, "underline", false)
+    fun strict(c: Context) = b(c, "strict", false)
     fun numRow(c: Context) = b(c, "numRow", true)
     fun keyH(c: Context) = 52 * heightPct(c) / 100
     fun vibrate(c: Context) = s(c, "vibrate", "light")
