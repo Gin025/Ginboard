@@ -37,5 +37,8 @@ for m in re.finditer(r'private fun (show[A-Z]\w*)\([^)]*\)\s*\{', s):
         print('AUDIT:', m.group(1), 'does not clear refreshers'); bad = 1
 sys.exit(bad)
 PY
+for f in app/src/main/java/com/gin/ginboard/SettingsActivity.kt app/src/main/java/com/gin/ginboard/ToolbarActivity.kt; do
+  if grep -n '0xFF' "$f" | grep -vE 'val (green|red) ='; then echo "AUDIT: fixed colors left in $f (use Palette)"; bad=1; fi
+done
 [ $bad = 0 ] && echo "audit-settings: ALL OK ($n items)" || echo "audit-settings: FAIL"
 exit $bad

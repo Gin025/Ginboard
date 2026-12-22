@@ -21,16 +21,30 @@ import java.util.Locale
 const val MATCH = ViewGroup.LayoutParams.MATCH_PARENT
 const val WRAP = ViewGroup.LayoutParams.WRAP_CONTENT
 
+class Palette(val dark: Boolean, val bg: Int, val card: Int, val text: Int, val sub: Int, val field: Int, val dim: Int) {
+    companion object {
+        fun of(c: Context): Palette {
+            val night = (c.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+                android.content.res.Configuration.UI_MODE_NIGHT_YES
+            return if (night) Palette(
+                true, 0xFF000000.toInt(), 0xFF1E1E1E.toInt(), 0xFFF2F2F2.toInt(), 0xFF9A9AA0.toInt(), 0xFF2C2C2E.toInt(), 0xFF444444.toInt()
+            ) else Palette(
+                false, 0xFFF2F2F7.toInt(), 0xFFFFFFFF.toInt(), 0xFF111114.toInt(), 0xFF6C6C72.toInt(), 0xFFE8E8ED.toInt(), 0xFFC4C4CA.toInt()
+            )
+        }
+    }
+}
+
 @Suppress("DEPRECATION")
-fun android.app.Activity.darkBars(bg: Int) {
+fun android.app.Activity.systemBars(p: Palette) {
     try {
         window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = bg
-        window.navigationBarColor = bg
-        if (android.os.Build.VERSION.SDK_INT >= 28) window.navigationBarDividerColor = bg
+        window.statusBarColor = p.bg
+        window.navigationBarColor = p.bg
+        if (android.os.Build.VERSION.SDK_INT >= 28) window.navigationBarDividerColor = p.bg
         val d = window.decorView
-        d.systemUiVisibility = d.systemUiVisibility and
-            (View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR).inv()
+        val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        d.systemUiVisibility = if (p.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
     } catch (e: Exception) {
     }
 }
@@ -373,6 +387,7 @@ object Icon {
     const val KB_HIDE = 27
     const val STYLE = 28
     const val MIC = 29
+    const val VIBRATE = 30
 
     private val path = Path()
     private val rect = RectF()
@@ -566,6 +581,14 @@ object Icon {
                 rect.set(cx - h * 0.62f, cy - h * 0.45f, cx + h * 0.62f, cy + h * 0.55f)
                 cv.drawArc(rect, 0f, 180f, false, p)
                 cv.drawLine(cx, cy + h * 0.55f, cx, cy + h * 0.9f, p)
+            }
+            VIBRATE -> {
+                rect.set(cx - h * 0.38f, cy - h * 0.8f, cx + h * 0.38f, cy + h * 0.8f)
+                cv.drawRoundRect(rect, h * 0.14f, h * 0.14f, p)
+                cv.drawLine(cx - h * 0.66f, cy - h * 0.4f, cx - h * 0.66f, cy + h * 0.4f, p)
+                cv.drawLine(cx + h * 0.66f, cy - h * 0.4f, cx + h * 0.66f, cy + h * 0.4f, p)
+                cv.drawLine(cx - h * 0.92f, cy - h * 0.22f, cx - h * 0.92f, cy + h * 0.22f, p)
+                cv.drawLine(cx + h * 0.92f, cy - h * 0.22f, cx + h * 0.92f, cy + h * 0.22f, p)
             }
             STYLE -> {
                 rect.set(cx - h, cy - h * 0.8f, cx + h * 0.3f, cy + h * 0.3f)

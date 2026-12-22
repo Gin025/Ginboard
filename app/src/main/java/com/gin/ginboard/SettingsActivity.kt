@@ -22,10 +22,11 @@ class SettingsActivity : AppCompatActivity() {
     private var searching = false
     private var query = ""
     private lateinit var body: LinearLayout
-    private val bg = 0xFF000000.toInt()
-    private val card = 0xFF1E1E1E.toInt()
-    private val text = 0xFFF2F2F2.toInt()
-    private val sub = 0xFF9A9AA0.toInt()
+    private val pal by lazy { Palette.of(this) }
+    private val bg get() = pal.bg
+    private val card get() = pal.card
+    private val text get() = pal.text
+    private val sub get() = pal.sub
     private val green = 0xFF34C759.toInt()
     private val red = 0xFFF0524A.toInt()
     private var accent = ACCENTS[0]
@@ -43,7 +44,7 @@ class SettingsActivity : AppCompatActivity() {
         sc.addView(body)
         root.addView(sc, lp(MATCH, 0, 1f))
         setContentView(root)
-        darkBars(bg)
+        systemBars(pal)
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (page != null || searching) showHome() else finish()
@@ -113,7 +114,7 @@ class SettingsActivity : AppCompatActivity() {
         test.hint = tr("Gõ thử ở đây…", "Try typing here…")
         test.setTextColor(text)
         test.setHintTextColor(sub)
-        test.background = roundBg(0xFF2C2C2E.toInt(), dpf(12))
+        test.background = roundBg(pal.field, dpf(12))
         test.setPadding(dp(14), dp(12), dp(14), dp(12))
         start.addView(test, lp(MATCH, WRAP).apply { setMargins(0, dp(8), 0, dp(6)) })
     }
@@ -349,7 +350,7 @@ class SettingsActivity : AppCompatActivity() {
                     }
                 },
             )),
-            Group(tr("Chạm và phản hồi", "Touch & feedback"), Icon.MORE, listOf(
+            Group(tr("Chạm và phản hồi", "Touch & feedback"), Icon.VIBRATE, listOf(
                 Item(tr("Rung", "Vibration")) { p ->
                     choice(p, tr("Rung", "Vibration"),
                         arrayOf(tr("Tắt", "Off"), tr("Nhẹ", "Light"), tr("Vừa", "Medium"), tr("Mạnh", "Strong")),

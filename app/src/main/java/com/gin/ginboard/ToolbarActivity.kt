@@ -8,10 +8,11 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 
 class ToolbarActivity : AppCompatActivity() {
-    private val bg = 0xFF000000.toInt()
-    private val card = 0xFF1E1E1E.toInt()
-    private val text = 0xFFF2F2F2.toInt()
-    private val sub = 0xFF9A9AA0.toInt()
+    private val pal by lazy { Palette.of(this) }
+    private val bg get() = pal.bg
+    private val card get() = pal.card
+    private val text get() = pal.text
+    private val sub get() = pal.sub
     private var accent = ACCENTS[0]
     private var samsung = true
     private lateinit var list: LinearLayout
@@ -60,7 +61,7 @@ class ToolbarActivity : AppCompatActivity() {
         preview = LinearLayout(this)
         preview.orientation = LinearLayout.HORIZONTAL
         preview.gravity = Gravity.CENTER_VERTICAL
-        preview.background = roundBg(0xFF1A1A1A.toInt(), dpf(12))
+        preview.background = roundBg(pal.field, dpf(12))
         root.addView(preview, lp(MATCH, dp(48)))
 
         root.addView(
@@ -87,7 +88,7 @@ class ToolbarActivity : AppCompatActivity() {
         }
         root.addView(reset, lp(MATCH, WRAP))
         setContentView(root)
-        darkBars(bg)
+        systemBars(pal)
         render()
     }
 
@@ -134,7 +135,7 @@ class ToolbarActivity : AppCompatActivity() {
             r.addView(IconView(this, Toolbar.icon(a, samsung), if (enabled) text else sub, 18f), lp(dp(40), dp(36)))
             r.addView(tv(Toolbar.name(this, a), 15f, if (enabled) text else sub), lp(0, WRAP, 1f))
             if (enabled) {
-                val up = centerText("▲", 14f, if (idx > 0) text else 0xFF444444.toInt())
+                val up = centerText("▲", 14f, if (idx > 0) text else pal.dim)
                 up.setOnClickListener {
                     val l = current()
                     val i = l.indexOf(a)
@@ -144,7 +145,7 @@ class ToolbarActivity : AppCompatActivity() {
                         save(l)
                     }
                 }
-                val down = centerText("▼", 14f, if (idx < on.size - 1) text else 0xFF444444.toInt())
+                val down = centerText("▼", 14f, if (idx < on.size - 1) text else pal.dim)
                 down.setOnClickListener {
                     val l = current()
                     val i = l.indexOf(a)
