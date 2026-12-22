@@ -14,7 +14,13 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 
 class SettingsActivity : AppCompatActivity() {
+    private class Item(val title: String, val build: (LinearLayout) -> Unit)
+    private class Group(val title: String, val icon: Int, val items: List<Item>)
+
     private val refreshers = mutableListOf<() -> Unit>()
+    private var page: Group? = null
+    private var searching = false
+    private var query = ""
     private lateinit var body: LinearLayout
     private val bg = 0xFF000000.toInt()
     private val card = 0xFF1E1E1E.toInt()
@@ -38,7 +44,12 @@ class SettingsActivity : AppCompatActivity() {
         root.addView(sc, lp(MATCH, 0, 1f))
         setContentView(root)
         darkBars(bg)
-        build()
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (page != null || searching) showHome() else finish()
+            }
+        })
+        showHome()
         if (intent.getBooleanExtra("askMic", false) &&
             checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
         ) {
@@ -78,7 +89,7 @@ class SettingsActivity : AppCompatActivity() {
         return id.startsWith("$packageName/")
     }
 
-    private fun build() {
+    private fun homeTop() {
         body.addView(tv("Ginboard", 32f, text, true).apply { setPadding(dp(10), dp(28), dp(10), 0) })
         body.addView(
             tv(tr("Bàn phím tiếng Việt Telex / VNI", "Vietnamese keyboard · Telex / VNI"), 15f, sub).apply {
@@ -105,152 +116,329 @@ class SettingsActivity : AppCompatActivity() {
         test.background = roundBg(0xFF2C2C2E.toInt(), dpf(12))
         test.setPadding(dp(14), dp(12), dp(14), dp(12))
         start.addView(test, lp(MATCH, WRAP).apply { setMargins(0, dp(8), 0, dp(6)) })
+    }
 
-        val typing = section(tr("Nhập thông minh", "Smart typing"))
-        choice(typing, tr("Kiểu gõ", "Input method"), arrayOf("Telex", "VNI"), arrayOf("telex", "vni"), "mode", "telex")
-        choice(
-            typing, tr("Đặt dấu", "Tone placement"),
-            arrayOf(tr("Kiểu cũ: hòa, thủy, khỏe", "Classic: hòa, thủy, khỏe"), tr("Kiểu mới: hoà, thuỷ, khoẻ", "Modern: hoà, thuỷ, khoẻ")),
-            arrayOf("old", "new"), "toneStyle", "old"
-        ) { P.put(this, "modern", it == "new") }
-        toggle(typing, tr("Gợi ý từ", "Word suggestions"), tr("Hiện từ gợi ý trên thanh công cụ", "Show suggestions in the toolbar"), "suggest", true)
-        toggle(
-            typing, tr("Gạch chân chữ đang gõ", "Underline word being typed"),
-            tr("Tắt để gõ ổn định hơn trên Chrome và trang web", "Turn off for steadier typing in Chrome and web pages"), "underline", false
-        )
-        toggle(
-            typing, tr("Trả lại phím gốc khi gõ sai từ", "Restore keys for invalid words"),
-            tr("Bật: gõ google không thành gôgle. Tắt: giữ dấu như Unikey", "On: google stays as typed. Off: keep marks like Unikey"), "strict", false
-        )
-        toggle(typing, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
-        toggle(typing, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
-
-        val look = section(tr("Kiểu và bố cục", "Style and layout"))
-        toggle(look, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
-        choice(
-            look, tr("Cỡ thanh công cụ", "Toolbar size"),
-            arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "barSize", "m"
-        )
-        link(look, tr("Tùy chỉnh thanh công cụ", "Customize toolbar"), { tr("Chọn nút và sắp xếp thứ tự", "Choose and reorder buttons") }) {
-            startActivity(Intent(this, ToolbarActivity::class.java))
+    private fun showHome() {
+        refreshers.clear()
+        page = null
+        searching = false
+        query = ""
+        body.removeAllViews()
+        homeTop()
+        searchBox()
+        val c = card()
+        groups().forEachIndexed { i, g ->
+            if (i > 0) divider(c)
+            val r = LinearLayout(this)
+            r.orientation = LinearLayout.HORIZONTAL
+            r.gravity = Gravity.CENTER_VERTICAL
+            r.setPadding(0, dp(14), 0, dp(14))
+            r.addView(IconView(this, g.icon, accent, 22f), lp(dp(30), dp(30)))
+            r.addView(tv(g.title, 17f, text).apply { setPadding(dp(14), 0, 0, 0) }, lp(0, WRAP, 1f))
+            r.addView(tv("›", 22f, sub))
+            r.setOnClickListener { showGroup(g) }
+            c.addView(r, lp(MATCH, WRAP))
         }
-        toggle(look, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
-        choice(
-            look, tr("Phong cách", "Style"),
-            arrayOf(tr("Phong cách 1", "Style 1"), tr("Phong cách 2", "Style 2")),
-            arrayOf("samsung", "floris"), "style", P.style(this)
-        )
-        choice(
-            look, tr("Chế độ màu", "Color mode"),
-            arrayOf(tr("Tối", "Dark"), tr("Sáng", "Light"), tr("Theo máy", "Follow system")),
-            arrayOf("dark", "light", "system"), "colorMode", P.colorMode(this)
-        )
+    }
+
+    private fun showGroup(g: Group) {
+        refreshers.clear()
+        page = g
+        searching = false
+        body.removeAllViews()
+        val head = LinearLayout(this)
+        head.orientation = LinearLayout.HORIZONTAL
+        head.gravity = Gravity.CENTER_VERTICAL
+        head.setPadding(0, dp(24), 0, dp(10))
+        val back = IconView(this, Icon.BACK, text, 22f)
+        back.setOnClickListener { showHome() }
+        head.addView(back, lp(dp(44), dp(44)))
+        head.addView(tv(g.title, 26f, text, true).apply { setPadding(dp(6), 0, 0, 0) }, lp(0, WRAP, 1f))
+        body.addView(head, lp(MATCH, WRAP))
+        val c = card()
+        g.items.forEach { it.build(c) }
+    }
+
+    private fun showSearch(q: String) {
+        refreshers.clear()
+        page = null
+        searching = true
+        query = q
+        val holder = homeSearchHolder
+        for (i in body.childCount - 1 downTo 0) if (body.getChildAt(i) !== holder) body.removeViewAt(i)
+        val hits = groups().flatMap { g -> g.items.filter { SearchText.matches(it.title, q) }.map { g to it } }
+        if (hits.isEmpty()) {
+            body.addView(tv(tr("Không tìm thấy", "No results"), 15f, sub).apply { setPadding(dp(10), dp(20), dp(10), 0) })
+            return
+        }
+        val c = card()
+        hits.forEach { (g, it) ->
+            c.addView(tv(g.title, 12f, accent, true).apply { setPadding(0, dp(12), 0, 0) })
+            it.build(c)
+        }
+    }
+
+    private fun searchBox() {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.HORIZONTAL
+        box.gravity = Gravity.CENTER_VERTICAL
+        box.background = roundBg(card, dpf(24))
+        box.setPadding(dp(16), 0, dp(12), 0)
+        box.addView(IconView(this, Icon.SEARCH, sub, 18f), lp(dp(24), dp(24)))
+        val e = EditText(this)
+        e.hint = tr("Tìm cài đặt", "Search settings")
+        e.setTextColor(text)
+        e.setHintTextColor(sub)
+        e.background = null
+        e.isSingleLine = true
+        e.setText(query)
+        e.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                val q = s?.toString() ?: ""
+                if (q.isBlank()) {
+                    if (searching) showHome()
+                } else showSearch(q)
+            }
+        })
+        box.addView(e, lp(0, dp(48), 1f))
+        val wrap = LinearLayout(this)
+        wrap.orientation = LinearLayout.VERTICAL
+        wrap.setPadding(0, dp(16), 0, 0)
+        wrap.addView(box, lp(MATCH, WRAP))
+        homeSearchHolder = wrap
+        body.addView(wrap, lp(MATCH, WRAP))
+    }
+
+    private var homeSearchHolder: LinearLayout? = null
+
+    private fun card(): LinearLayout {
+        val c = LinearLayout(this)
+        c.orientation = LinearLayout.VERTICAL
+        c.background = roundBg(card, dpf(24))
+        c.setPadding(dp(20), dp(6), dp(14), dp(6))
+        body.addView(c, lp(MATCH, WRAP).apply { topMargin = dp(14) })
+        return c
+    }
+
+    private fun divider(c: LinearLayout) {
+        val v = android.view.View(this)
+        v.setBackgroundColor(sub)
+        v.alpha = 0.2f
+        c.addView(v, lp(MATCH, 1))
+    }
+
+    private fun groups(): List<Group> {
         val colorNames = if (Lang.en(this)) arrayOf("Green", "Blue", "Purple", "Orange", "Pink", "Teal")
         else arrayOf("Xanh lá", "Xanh dương", "Tím", "Cam", "Hồng", "Xanh ngọc")
-        choice(look, tr("Màu nhấn", "Accent color"), colorNames, arrayOf("0", "1", "2", "3", "4", "5"), "accentS", "0") {
-            P.put(this, "accent", it.toInt())
-            recreate()
-        }
-        choice(
-            look, tr("Chế độ", "Mode"),
-            arrayOf(tr("Bàn phím chuẩn", "Standard"), tr("Một tay – bên trái", "One-handed – left"), tr("Một tay – bên phải", "One-handed – right")),
-            arrayOf("off", "left", "right"), "oneHand", "off"
-        )
-        slider(look, tr("Chiều cao bàn phím", "Keyboard height"), 70, 150, "heightPct", 100, "%")
-        choice(
-            look, tr("Cỡ font", "Font size"),
-            arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "fontSize", "m"
-        )
-
-        val layout = section(tr("Bố cục", "Layout"))
-        toggle(layout, tr("Hàng số", "Number row"), null, "numRow", true)
-        toggle(layout, tr("Ký tự phụ trên phím", "Alternative characters"), tr("Ký hiệu nhỏ ở góc phím, nhấn giữ để nhập", "Small symbols on keys, long-press to type"), "hints", true)
-        toggle(layout, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với phong cách 2", "Style 2 only"), "emojiKey", true)
-
-        val keys = section(tr("Trình bày phím", "Key style"))
-        choice(
-            keys, tr("Bo góc phím", "Key corners"),
-            arrayOf(tr("Theo phong cách", "Match style"), tr("Vuông", "Square"), tr("Vừa", "Medium"), tr("Tròn", "Round")),
-            arrayOf("auto", "s", "m", "l"), "radius", "auto"
-        )
-        choice(
-            keys, tr("Khoảng cách giữa các phím", "Key spacing"),
-            arrayOf(tr("Theo phong cách", "Match style"), tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")),
-            arrayOf("auto", "s", "m", "l"), "gap", "auto"
-        )
-        toggle(keys, tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)"), tr("Tắt để phím chỉ có chữ, không có ô", "Off: labels only, no key boxes"), "keyBoxes1", true)
-        toggle(keys, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách 2", "Style 2 only"), "shadow", true)
-
-        val fb = section(tr("Vuốt, chạm và phản hồi", "Swipe, touch and feedback"))
-        choice(
-            fb, tr("Rung", "Vibration"),
-            arrayOf(tr("Tắt", "Off"), tr("Nhẹ", "Light"), tr("Vừa", "Medium"), tr("Mạnh", "Strong")),
-            arrayOf("off", "light", "medium", "strong"), "vibrate", "light"
-        )
-        toggle(fb, tr("Âm thanh khi gõ", "Key sound"), null, "sound", false)
-        toggle(fb, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
-        choice(
-            fb, tr("Vuốt trên phím cách", "Swipe on space bar"),
-            arrayOf(tr("Di chuyển con trỏ", "Move cursor"), tr("Đổi ngôn ngữ", "Switch language"), tr("Tắt", "Off")),
-            arrayOf("cursor", "lang", "off"), "spaceSwipe", P.spaceSwipe(this)
-        )
-        toggle(fb, tr("Nhấn giữ phím cách để đổi ngôn ngữ", "Long-press space to switch language"), tr("Tắt để không lỡ tay đổi sang tiếng Anh", "Turn off to avoid switching by accident"), "spaceLong", true)
-
-        val cb = section(tr("Bộ nhớ tạm (clipboard)", "Clipboard"))
-        toggle(cb, tr("Lưu lịch sử sao chép", "Keep clipboard history"), null, "clipOn", true)
-        toggle(
-            cb, tr("Lưu cả mật khẩu, mục nhạy cảm", "Keep passwords and sensitive items"),
-            tr("Mật khẩu chép từ app quản lý mật khẩu, mã OTP...", "Passwords from password managers, OTP codes..."), "clipSecret", false
-        )
-        toggle(
-            cb, tr("Che mục nhạy cảm", "Hide sensitive items"),
-            tr("Hiện dạng ••••••••, chạm vẫn dán đúng", "Shown as ••••••••, tap still pastes it"), "clipMask", true
-        )
-        link(cb, tr("Xóa mục nhạy cảm", "Clear sensitive items"), { tr("Mật khẩu, mã OTP đã lưu, trừ mục đã ghim", "Saved passwords and codes, except pinned") }) {
-            AlertDialog.Builder(this)
-                .setMessage(tr("Xóa các mục nhạy cảm chưa ghim?", "Clear unpinned sensitive items?"))
-                .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
-                    val n = ClipStore.clearSecret(this)
-                    toast(tr("Đã xóa $n mục", "Cleared $n items"))
-                }
-                .setNegativeButton(tr("Hủy", "Cancel"), null)
-                .show()
-        }
-        link(cb, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
-            AlertDialog.Builder(this)
-                .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))
-                .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
-                    ClipStore.clearAll(this)
-                    toast(tr("Đã xóa", "Cleared"))
-                }
-                .setNegativeButton(tr("Hủy", "Cancel"), null)
-                .show()
-        }
-
-        val other = section(tr("Khác", "Other"))
-        choice(
-            other, tr("Ngôn ngữ ứng dụng", "App language"),
-            arrayOf(tr("Tự động (theo máy)", "Automatic"), "Tiếng Việt", "English"), arrayOf("auto", "vi", "en"), "uiLang", "auto"
-        ) { recreate() }
         val ver = try {
             packageManager.getPackageInfo(packageName, 0).versionName ?: ""
         } catch (e: Exception) {
             ""
         }
-        link(other, tr("Khôi phục cài đặt mặc định", "Reset to default settings"), { tr("Giữ lại lịch sử clipboard và emoji gần đây", "Clipboard and recent emoji are kept") }) {
-            AlertDialog.Builder(this)
-                .setMessage(tr("Đưa mọi cài đặt về mặc định?", "Reset all settings to default?"))
-                .setPositiveButton(tr("Khôi phục", "Reset")) { _, _ ->
-                    P.reset(this)
-                    recreate()
-                }
-                .setNegativeButton(tr("Hủy", "Cancel"), null)
-                .show()
-        }
-        link(other, tr("Phiên bản", "Version"), { ver }) {}
-        link(other, tr("Kiểm tra bản mới", "Check for updates"), { tr("Mở trang tải bản mới nhất", "Open the latest release page") }) {
-            open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Gin025/Ginboard/releases/latest")))
-        }
+        return listOf(
+            Group(tr("Kiểu gõ", "Typing"), Icon.KEYBOARD, listOf(
+                Item(tr("Kiểu gõ", "Input method")) { p ->
+                    choice(p, tr("Kiểu gõ", "Input method"), arrayOf("Telex", "VNI"), arrayOf("telex", "vni"), "mode", "telex")
+                },
+                Item(tr("Đặt dấu", "Tone placement")) { p ->
+                    choice(p, tr("Đặt dấu", "Tone placement"),
+                        arrayOf(tr("Kiểu cũ: hòa, thủy, khỏe", "Classic: hòa, thủy, khỏe"), tr("Kiểu mới: hoà, thuỷ, khoẻ", "Modern: hoà, thuỷ, khoẻ")),
+                        arrayOf("old", "new"), "toneStyle", "old"
+                    ) { P.put(this, "modern", it == "new") }
+                },
+                Item(tr("Gợi ý từ", "Word suggestions")) { p ->
+                    toggle(p, tr("Gợi ý từ", "Word suggestions"), tr("Hiện từ gợi ý trên thanh công cụ", "Show suggestions in the toolbar"), "suggest", true)
+                },
+                Item(tr("Gạch chân chữ đang gõ", "Underline word being typed")) { p ->
+                    toggle(p, tr("Gạch chân chữ đang gõ", "Underline word being typed"),
+                        tr("Tắt để gõ ổn định hơn trên Chrome và trang web", "Turn off for steadier typing in Chrome and web pages"), "underline", false
+                    )
+                },
+                Item(tr("Trả lại phím gốc khi gõ sai từ", "Restore keys for invalid words")) { p ->
+                    toggle(p, tr("Trả lại phím gốc khi gõ sai từ", "Restore keys for invalid words"),
+                        tr("Bật: gõ google không thành gôgle. Tắt: giữ dấu như Unikey", "On: google stays as typed. Off: keep marks like Unikey"), "strict", false
+                    )
+                },
+                Item(tr("Tự viết hoa đầu câu", "Auto-capitalize")) { p ->
+                    toggle(p, tr("Tự viết hoa đầu câu", "Auto-capitalize"), null, "autoCap", true)
+                },
+                Item(tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period")) { p ->
+                    toggle(p, tr("Nhấn cách 2 lần để thêm dấu chấm", "Double-space for period"), null, "dblSpace", true)
+                },
+            )),
+            Group(tr("Giao diện", "Appearance"), Icon.THEME, listOf(
+                Item(tr("Phong cách", "Style")) { p ->
+                    choice(p, tr("Phong cách", "Style"),
+                        arrayOf(tr("Phong cách 1", "Style 1"), tr("Phong cách 2", "Style 2")),
+                        arrayOf("samsung", "floris"), "style", P.style(this)
+                    )
+                },
+                Item(tr("Chế độ màu", "Color mode")) { p ->
+                    choice(p, tr("Chế độ màu", "Color mode"),
+                        arrayOf(tr("Tối", "Dark"), tr("Sáng", "Light"), tr("Theo máy", "Follow system")),
+                        arrayOf("dark", "light", "system"), "colorMode", P.colorMode(this)
+                    )
+                },
+                Item(tr("Màu nhấn", "Accent color")) { p ->
+                    choice(p, tr("Màu nhấn", "Accent color"), colorNames, arrayOf("0", "1", "2", "3", "4", "5"), "accentS", "0") {
+                        P.put(this, "accent", it.toInt())
+                        recreate()
+                    }
+                },
+                Item(tr("Bàn phím tương phản cao", "High contrast keyboard")) { p ->
+                    toggle(p, tr("Bàn phím tương phản cao", "High contrast keyboard"), tr("Nền đen, chữ vàng, viền phím trắng", "Black keys, yellow text, white borders"), "contrast", false)
+                },
+                Item(tr("Cỡ font", "Font size")) { p ->
+                    choice(p, tr("Cỡ font", "Font size"),
+                        arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "fontSize", "m"
+                    )
+                },
+                Item(tr("Bo góc phím", "Key corners")) { p ->
+                    choice(p, tr("Bo góc phím", "Key corners"),
+                        arrayOf(tr("Theo phong cách", "Match style"), tr("Vuông", "Square"), tr("Vừa", "Medium"), tr("Tròn", "Round")),
+                        arrayOf("auto", "s", "m", "l"), "radius", "auto"
+                    )
+                },
+                Item(tr("Khoảng cách giữa các phím", "Key spacing")) { p ->
+                    choice(p, tr("Khoảng cách giữa các phím", "Key spacing"),
+                        arrayOf(tr("Theo phong cách", "Match style"), tr("Hẹp", "Narrow"), tr("Vừa", "Medium"), tr("Rộng", "Wide")),
+                        arrayOf("auto", "s", "m", "l"), "gap", "auto"
+                    )
+                },
+                Item(tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)")) { p ->
+                    toggle(p, tr("Hiện nền phím (phong cách 1)", "Key backgrounds (style 1)"), tr("Tắt để phím chỉ có chữ, không có ô", "Off: labels only, no key boxes"), "keyBoxes1", true)
+                },
+                Item(tr("Bóng đổ dưới phím", "Key shadow")) { p ->
+                    toggle(p, tr("Bóng đổ dưới phím", "Key shadow"), tr("Chỉ với phong cách 2", "Style 2 only"), "shadow", true)
+                },
+            )),
+            Group(tr("Bố cục phím", "Layout"), Icon.ONEHAND, listOf(
+                Item(tr("Chế độ", "Mode")) { p ->
+                    choice(p, tr("Chế độ", "Mode"),
+                        arrayOf(tr("Bàn phím chuẩn", "Standard"), tr("Một tay – bên trái", "One-handed – left"), tr("Một tay – bên phải", "One-handed – right")),
+                        arrayOf("off", "left", "right"), "oneHand", "off"
+                    )
+                },
+                Item(tr("Chiều cao bàn phím", "Keyboard height")) { p ->
+                    slider(p, tr("Chiều cao bàn phím", "Keyboard height"), 70, 150, "heightPct", 100, "%")
+                },
+                Item(tr("Hàng số", "Number row")) { p ->
+                    toggle(p, tr("Hàng số", "Number row"), null, "numRow", true)
+                },
+                Item(tr("Ký tự phụ trên phím", "Alternative characters")) { p ->
+                    toggle(p, tr("Ký tự phụ trên phím", "Alternative characters"), tr("Ký hiệu nhỏ ở góc phím, nhấn giữ để nhập", "Small symbols on keys, long-press to type"), "hints", true)
+                },
+                Item(tr("Phím emoji ở hàng dưới", "Emoji key in bottom row")) { p ->
+                    toggle(p, tr("Phím emoji ở hàng dưới", "Emoji key in bottom row"), tr("Chỉ với phong cách 2", "Style 2 only"), "emojiKey", true)
+                },
+            )),
+            Group(tr("Thanh công cụ", "Toolbar"), Icon.MORE, listOf(
+                Item(tr("Thanh công cụ bàn phím", "Keyboard toolbar")) { p ->
+                    toggle(p, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
+                },
+                Item(tr("Cỡ thanh công cụ", "Toolbar size")) { p ->
+                    choice(p, tr("Cỡ thanh công cụ", "Toolbar size"),
+                        arrayOf(tr("Nhỏ", "Small"), tr("Vừa", "Medium"), tr("Lớn", "Large")), arrayOf("s", "m", "l"), "barSize", "m"
+                    )
+                },
+                Item(tr("Tùy chỉnh thanh công cụ", "Customize toolbar")) { p ->
+                    link(p, tr("Tùy chỉnh thanh công cụ", "Customize toolbar"), { tr("Chọn nút và sắp xếp thứ tự", "Choose and reorder buttons") }) {
+                        startActivity(Intent(this, ToolbarActivity::class.java))
+                    }
+                },
+            )),
+            Group(tr("Chạm và phản hồi", "Touch & feedback"), Icon.MORE, listOf(
+                Item(tr("Rung", "Vibration")) { p ->
+                    choice(p, tr("Rung", "Vibration"),
+                        arrayOf(tr("Tắt", "Off"), tr("Nhẹ", "Light"), tr("Vừa", "Medium"), tr("Mạnh", "Strong")),
+                        arrayOf("off", "light", "medium", "strong"), "vibrate", "light"
+                    )
+                },
+                Item(tr("Âm thanh khi gõ", "Key sound")) { p ->
+                    toggle(p, tr("Âm thanh khi gõ", "Key sound"), null, "sound", false)
+                },
+                Item(tr("Phóng to phím khi bấm", "Key popup on press")) { p ->
+                    toggle(p, tr("Phóng to phím khi bấm", "Key popup on press"), null, "preview", true)
+                },
+                Item(tr("Vuốt trên phím cách", "Swipe on space bar")) { p ->
+                    choice(p, tr("Vuốt trên phím cách", "Swipe on space bar"),
+                        arrayOf(tr("Di chuyển con trỏ", "Move cursor"), tr("Đổi ngôn ngữ", "Switch language"), tr("Tắt", "Off")),
+                        arrayOf("cursor", "lang", "off"), "spaceSwipe", P.spaceSwipe(this)
+                    )
+                },
+                Item(tr("Nhấn giữ phím cách để đổi ngôn ngữ", "Long-press space to switch language")) { p ->
+                    toggle(p, tr("Nhấn giữ phím cách để đổi ngôn ngữ", "Long-press space to switch language"), tr("Tắt để không lỡ tay đổi sang tiếng Anh", "Turn off to avoid switching by accident"), "spaceLong", true)
+                },
+            )),
+            Group(tr("Bộ nhớ tạm", "Clipboard"), Icon.CLIP, listOf(
+                Item(tr("Lưu lịch sử sao chép", "Keep clipboard history")) { p ->
+                    toggle(p, tr("Lưu lịch sử sao chép", "Keep clipboard history"), null, "clipOn", true)
+                },
+                Item(tr("Lưu cả mật khẩu, mục nhạy cảm", "Keep passwords and sensitive items")) { p ->
+                    toggle(p, tr("Lưu cả mật khẩu, mục nhạy cảm", "Keep passwords and sensitive items"),
+                        tr("Mật khẩu chép từ app quản lý mật khẩu, mã OTP...", "Passwords from password managers, OTP codes..."), "clipSecret", false
+                    )
+                },
+                Item(tr("Che mục nhạy cảm", "Hide sensitive items")) { p ->
+                    toggle(p, tr("Che mục nhạy cảm", "Hide sensitive items"),
+                        tr("Hiện dạng ••••••••, chạm vẫn dán đúng", "Shown as ••••••••, tap still pastes it"), "clipMask", true
+                    )
+                },
+                Item(tr("Xóa mục nhạy cảm", "Clear sensitive items")) { p ->
+                    link(p, tr("Xóa mục nhạy cảm", "Clear sensitive items"), { tr("Mật khẩu, mã OTP đã lưu, trừ mục đã ghim", "Saved passwords and codes, except pinned") }) {
+                        AlertDialog.Builder(this)
+                            .setMessage(tr("Xóa các mục nhạy cảm chưa ghim?", "Clear unpinned sensitive items?"))
+                            .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
+                                val n = ClipStore.clearSecret(this)
+                                toast(tr("Đã xóa $n mục", "Cleared $n items"))
+                            }
+                            .setNegativeButton(tr("Hủy", "Cancel"), null)
+                            .show()
+                    }
+                },
+                Item(tr("Xóa toàn bộ lịch sử", "Clear all history")) { p ->
+                    link(p, tr("Xóa toàn bộ lịch sử", "Clear all history"), { tr("Kể cả mục đã ghim", "Including pinned items") }) {
+                        AlertDialog.Builder(this)
+                            .setMessage(tr("Xóa toàn bộ lịch sử clipboard?", "Clear all clipboard history?"))
+                            .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
+                                ClipStore.clearAll(this)
+                                toast(tr("Đã xóa", "Cleared"))
+                            }
+                            .setNegativeButton(tr("Hủy", "Cancel"), null)
+                            .show()
+                    }
+                },
+            )),
+            Group(tr("Khác", "Other"), Icon.SETTINGS, listOf(
+                Item(tr("Ngôn ngữ ứng dụng", "App language")) { p ->
+                    choice(p, tr("Ngôn ngữ ứng dụng", "App language"),
+                        arrayOf(tr("Tự động (theo máy)", "Automatic"), "Tiếng Việt", "English"), arrayOf("auto", "vi", "en"), "uiLang", "auto"
+                    ) { recreate() }
+                },
+                Item(tr("Khôi phục cài đặt mặc định", "Reset to default settings")) { p ->
+                    link(p, tr("Khôi phục cài đặt mặc định", "Reset to default settings"), { tr("Giữ lại lịch sử clipboard và emoji gần đây", "Clipboard and recent emoji are kept") }) {
+                        AlertDialog.Builder(this)
+                            .setMessage(tr("Đưa mọi cài đặt về mặc định?", "Reset all settings to default?"))
+                            .setPositiveButton(tr("Khôi phục", "Reset")) { _, _ ->
+                                P.reset(this)
+                                recreate()
+                            }
+                            .setNegativeButton(tr("Hủy", "Cancel"), null)
+                            .show()
+                    }
+                },
+                Item(tr("Phiên bản", "Version")) { p ->
+                    link(p, tr("Phiên bản", "Version"), { ver }) {}
+                },
+                Item(tr("Kiểm tra bản mới", "Check for updates")) { p ->
+                    link(p, tr("Kiểm tra bản mới", "Check for updates"), { tr("Mở trang tải bản mới nhất", "Open the latest release page") }) {
+                        open(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Gin025/Ginboard/releases/latest")))
+                    }
+                },
+            )),
+        )
     }
 
     private fun open(i: Intent) {
