@@ -48,11 +48,6 @@ class GinIME : InputMethodService(), KbListener {
     private var curPos = -1
     private val expect = ArrayDeque<Int>()
 
-    private fun looksLikePassword(info: EditorInfo): Boolean {
-        val h = ((info.hintText?.toString() ?: "") + " " + (info.label?.toString() ?: "")).lowercase()
-        return listOf("pass", "mật khẩu", "mat khau", "mã pin", "pin", "otp", "mã xác", "code").any { h.contains(it) }
-    }
-
     private fun track(delta: Int) {
         if (curPos < 0) return
         curPos = maxOf(0, curPos + delta)
@@ -244,8 +239,7 @@ class GinIME : InputMethodService(), KbListener {
                 variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                     variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
                     variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-                    variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS ||
-                    (variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD && looksLikePassword(info))
+                    variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
                 ))
         val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
         comma = when (variation) {
