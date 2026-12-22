@@ -20,8 +20,8 @@
 - Làm trên nhánh `toi-uu-code`. Chỉ nhánh `main` mới tạo bản phát hành.
 
 ## Review Focus
-1. **Mục mới chép không hiện trong bộ nhớ tạm sau khi có bộ nhớ đệm cài đặt.** `ClipStore.save` ghi thẳng vào prefs còn `load` đọc qua `P.s`, nên `load` phải đọc thẳng prefs (Task 3). Test: `PCacheTest.writeOutsideP_isNotCached`.
-2. **Đổi cài đặt ngay trong bàn phím** (một tay, thanh công cụ, đổi ngôn ngữ ghi `"vi"`) phải có tác dụng ngay. Mọi lần ghi khóa đọc qua `P` phải xóa bộ nhớ đệm (Task 3). Test: `PCacheTest.putInvalidates`.
+1. **Mục mới chép không hiện trong bộ nhớ tạm sau khi có bộ nhớ đệm cài đặt.** `ClipStore.save` ghi thẳng vào prefs còn `load` đọc qua `P.s`, nên `load` phải đọc thẳng prefs (Task 3). Test: `test/audit-prefs.sh`.
+2. **Đổi cài đặt ngay trong bàn phím** (một tay, thanh công cụ, đổi ngôn ngữ ghi `"vi"`) phải có tác dụng ngay. Mọi lần ghi khóa đọc qua `P` phải xóa bộ nhớ đệm (Task 3). Test: `test/audit-prefs.sh`.
 3. **Danh sách lỗi đã biết che mất lỗi mới.** Mục trong danh sách phải khớp đúng kết quả sai hiện tại. Nếu kết quả khác thì cũng tính là thất bại (Task 1). Test: chạy với một mục sửa tay → FAIL.
 4. **Phím xóa ở chế độ gạch chân (`direct = false`)** phải đi đúng nhánh như cũ (Task 2). Test: `DelTest` gồm cả ca LITERAL.
 5. **Cài đè giữ dữ liệu.** Không đổi tên khóa nào. Kiểm tra bằng `git diff main -- '*.kt' | grep -E '"[a-zA-Z]+"'`, so các chuỗi khóa trước và sau (Task 5).
@@ -89,11 +89,9 @@
   - `fun P.invalidate()` xóa toàn bộ đệm.
 - Quy tắc: mọi lần ghi vào prefs `"ginboard"` cho một khóa đọc qua `P.s/b/i` phải đi qua `P.put` hoặc `P.putRaw`. Khóa chỉ đọc thẳng prefs (`clips`, `clipSeen`, `lastClip`, `lastClipTime`) thì `ClipStore.load` cũng phải đọc thẳng prefs.
 
-- [ ] **Step 1:** Tách phần bộ nhớ đệm thành lớp thuần Kotlin, rồi viết `test/PCacheTest` bằng JUnit cho `testDebugUnitTest`. Nếu không chạy được thì kiểm bằng `grep`.
-  - `putInvalidates`: đọc, put, đọc lại → giá trị mới.
-  - `writeOutsideP_isNotCached`: rà `grep -n 'getSharedPreferences("ginboard"' *.kt`, mọi lần `.edit()` phải ghi khóa không đọc qua P, hoặc đã đổi sang `P.putRaw`.
+- [ ] **Step 1:** Viết `test/audit-prefs.sh` để làm phép kiểm tra cho quy tắc trên (không thêm thư viện test). Script rà `grep -n 'getSharedPreferences("ginboard"' app/src/main/java/**/*.kt` cùng các lệnh `.put*("<khóa>"` đi kèm. Nếu một khóa vừa bị ghi thẳng vừa được đọc qua `P.s/b/i`, script in khóa đó và thoát mã 1. Thêm vào `run.sh`. Chạy trước khi sửa → Expected: FAIL, chỉ ra `clips` và `vi` (Review Focus 1, 2).
 - [ ] **Step 2:** Cài bộ nhớ đệm. Đổi các lần ghi thẳng ở `Ui.kt` và GinIME (`"vi"`) sang `P.putRaw`. Sửa `ClipStore.load` để đọc thẳng prefs.
-- [ ] **Step 3:** `bash test/run.sh` và CI build → xanh.
+- [ ] **Step 3:** `bash test/run.sh` (gồm cả audit) và CI build → xanh.
 - [ ] **Step 4:** Commit, push.
 
 ### Task 4: Tách file lớn, bỏ code thừa
