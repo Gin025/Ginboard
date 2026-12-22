@@ -2,7 +2,7 @@ name: Build APK
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
   workflow_dispatch:
 
 permissions:
@@ -23,6 +23,9 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Tests
+        run: bash test/run.sh
+
       - name: Build
         run: |
           set -o pipefail
@@ -35,9 +38,11 @@ jobs:
           echo "::error title=Build failed::$msg"
 
       - name: Rename APK
+        if: github.ref == 'refs/heads/main'
         run: cp app/build/outputs/apk/debug/app-debug.apk Ginboard.apk
 
       - uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: Ginboard v1.0.${{ github.run_number }}

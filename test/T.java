@@ -84,5 +84,6 @@ public class T {
         t("hòa" + "n", T, false, "hoàn");
         t("đườn" + "g", T, false, "đường");
         System.out.println(fail == 0 ? "ALL OK" : fail + " failures");
+        System.exit(fail == 0 ? 0 : 1);
     }
 }
