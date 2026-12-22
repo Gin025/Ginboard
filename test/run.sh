@@ -3,10 +3,11 @@ set -e
 cd "$(dirname "$0")/.."
 OUT=build/jvmtest
 rm -rf "$OUT" && mkdir -p "$OUT"
-javac -encoding UTF-8 -d "$OUT" app/src/main/java/com/gin/ginboard/VietEngine.java test/*.java
+javac -encoding UTF-8 -d "$OUT" app/src/main/java/com/gin/ginboard/*.java test/*.java
 J="java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp $OUT"
 $J T
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt strict
 $J DelTest app/src/main/assets/vi.txt
+$J SearchTest
 bash test/audit-prefs.sh
