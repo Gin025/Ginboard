@@ -108,7 +108,7 @@ object ClipStore {
     private fun save(c: Context, list: List<ClipItem>) {
         val a = JSONArray()
         for (it in list) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
-        c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().putString("clips", a.toString()).apply()
+        P.putRaw(c, "clips", a.toString())
         try {
             val used = list.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
             java.io.File(c.filesDir, "clips").listFiles()?.forEach { if (it.name !in used) it.delete() }
@@ -232,8 +232,7 @@ class EmojiPanel(
         val l = recent().toMutableList()
         l.remove(e)
         l.add(0, e)
-        context.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit()
-            .putString("recentEmoji", l.take(32).joinToString(" ")).apply()
+        P.putRaw(context, "recentEmoji", l.take(32).joinToString(" "))
     }
 
     private fun select(i: Int) {

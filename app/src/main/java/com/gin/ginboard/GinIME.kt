@@ -600,7 +600,7 @@ class GinIME : InputMethodService(), KbListener {
     private fun toggleLang() {
         commitComposing()
         vi = !vi
-        getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().putBoolean("vi", vi).apply()
+        P.putRaw(this, "vi", vi)
         refreshLabels()
     }
 

@@ -47,9 +47,25 @@ fun roundBg(color: Int, radius: Float) = GradientDrawable().apply {
 
 object P {
     private fun sp(c: Context) = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-    fun s(c: Context, k: String, d: String): String = sp(c).getString(k, d) ?: d
-    fun b(c: Context, k: String, d: Boolean): Boolean = sp(c).getBoolean(k, d)
-    fun i(c: Context, k: String, d: Int): Int = sp(c).getInt(k, d)
+    @Volatile private var cache: Map<String, *>? = null
+    private fun all(c: Context): Map<String, *> = cache ?: sp(c).all.also { cache = it }
+    fun invalidate() {
+        cache = null
+    }
+    fun s(c: Context, k: String, d: String): String = all(c)[k] as? String ?: d
+    fun b(c: Context, k: String, d: Boolean): Boolean = all(c)[k] as? Boolean ?: d
+    fun i(c: Context, k: String, d: Int): Int = all(c)[k] as? Int ?: d
+    fun putRaw(c: Context, k: String, v: Any) {
+        val e = sp(c).edit()
+        when (v) {
+            is String -> e.putString(k, v)
+            is Boolean -> e.putBoolean(k, v)
+            is Int -> e.putInt(k, v)
+            is Long -> e.putLong(k, v)
+        }
+        e.apply()
+        invalidate()
+    }
     fun put(c: Context, k: String, v: Any) {
         val e = sp(c).edit()
         when (v) {
@@ -60,6 +76,7 @@ object P {
         }
         e.putInt("ver", sp(c).getInt("ver", 0) + 1)
         e.apply()
+        invalidate()
     }
 
     fun ver(c: Context) = sp(c).getInt("ver", 0)
@@ -122,6 +139,7 @@ object P {
         val recent = sp.getString("recentEmoji", null)
         val ver = sp.getInt("ver", 0)
         sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putInt("ver", ver + 1).apply()
+        P.invalidate()
     }
 }
 
@@ -246,18 +264,14 @@ object Toolbar {
         val fresh = ADDED_LATER.filter { it !in seen }
         if (fresh.isNotEmpty()) {
             for (a in fresh) if (a !in list) list.add(a)
-            val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-            sp.edit()
-                .putString(key(samsung), list.joinToString(","))
-                .putString(seenKey, (seen + fresh).joinToString(","))
-                .apply()
+            P.putRaw(c, key(samsung), list.joinToString(","))
+            P.putRaw(c, seenKey, (seen + fresh).joinToString(","))
         }
         return list
     }
 
     fun save(c: Context, samsung: Boolean, list: List<String>) {
-        c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit()
-            .putString(key(samsung) + "_seen", ADDED_LATER.joinToString(",")).apply()
+        P.putRaw(c, key(samsung) + "_seen", ADDED_LATER.joinToString(","))
         P.put(c, key(samsung), if (list.isEmpty()) "none" else list.joinToString(","))
     }
 

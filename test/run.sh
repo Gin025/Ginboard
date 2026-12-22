@@ -9,3 +9,4 @@ $J T
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt strict
 $J DelTest app/src/main/assets/vi.txt
+bash test/audit-prefs.sh
