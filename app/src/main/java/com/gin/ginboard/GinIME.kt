@@ -24,25 +24,24 @@ import android.widget.SeekBar
 
 class GinIME : InputMethodService(), KbListener {
     private lateinit var th: Theme
-    private var kb: KeyboardView? = null
-    private var bar: Smartbar? = null
-    private var content: FrameLayout? = null
+    internal var kb: KeyboardView? = null
+    internal var bar: Smartbar? = null
+    internal var content: FrameLayout? = null
     private var emoji: EmojiPanel? = null
-    private var clip: ClipPanel? = null
-    private var tools: ToolsPanel? = null
-    private var edit: EditPanel? = null
+    internal var clip: ClipPanel? = null
+    internal var tools: ToolsPanel? = null
+    internal var edit: EditPanel? = null
     private var kbBox: View? = null
     private var resizeBar: View? = null
-    private var panel = "kb"
+    internal var panel = "kb"
     private var builtVer = -1
 
-    private val raw = StringBuilder()
+    internal val raw = StringBuilder()
     private var composing = ""
     private var page = Layouts.LETTERS
     private var shift = 0
     private var lastShiftTap = 0L
-    private var vi = true
-    private var noCompose = false
+    internal var vi = true
     private var quietField = false
     private var direct = true
     private var shown = ""
@@ -58,14 +57,14 @@ class GinIME : InputMethodService(), KbListener {
     private var comma = ","
     private var lastSpaceTime = 0L
     private val clipPrefs get() = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-    private var lastClip: String
+    internal var lastClip: String
         get() = clipPrefs.getString("lastClip", "") ?: ""
         set(v) { clipPrefs.edit().putString("lastClip", v).apply() }
-    private var lastClipTime: Long
+    internal var lastClipTime: Long
         get() = clipPrefs.getLong("lastClipTime", 0L)
         set(v) { clipPrefs.edit().putLong("lastClipTime", v).apply() }
     private var vibrator: Vibrator? = null
-    private val clipHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    internal val clipHandler = android.os.Handler(android.os.Looper.getMainLooper())
 
     private val clipListener = ClipboardManager.OnPrimaryClipChangedListener { readClip() }
 
@@ -235,7 +234,6 @@ class GinIME : InputMethodService(), KbListener {
         expect.clear()
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        noCompose = false
         quietField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME ||
             (cls == InputType.TYPE_CLASS_TEXT && (
                 variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
@@ -335,7 +333,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun showClip() = showPanel("clip")
 
-    private fun showPanel(name: String) {
+    internal fun showPanel(name: String) {
         val f = content ?: return
         if (name != "kb") commitComposing()
         val h = panelHeight()
@@ -439,101 +437,7 @@ class GinIME : InputMethodService(), KbListener {
         }
     }
 
-    private var recognizer: android.speech.SpeechRecognizer? = null
-
-    private fun startVoice() {
-        commitComposing()
-        showPanel("kb")
-        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            toast(tr("Cho phép Ginboard dùng micro để nhập bằng giọng nói", "Allow Ginboard to use the microphone"))
-            val i = Intent(this, SettingsActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra("askMic", true)
-            startActivity(i)
-            return
-        }
-        if (!android.speech.SpeechRecognizer.isRecognitionAvailable(this)) {
-            toast(tr("Máy chưa có dịch vụ nhận giọng nói (cần ứng dụng Google)", "No speech recognition service (needs the Google app)"))
-            return
-        }
-        stopVoice(false)
-        val sr = android.speech.SpeechRecognizer.createSpeechRecognizer(this)
-        recognizer = sr
-        bar?.showListening(tr("Đang nghe…", "Listening…"))
-        sr.setRecognitionListener(object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(params: Bundle?) {
-                bar?.showListening(tr("Đang nghe… hãy nói", "Listening… speak now"))
-            }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() {
-                bar?.showListening(tr("Đang xử lý…", "Processing…"))
-            }
-            override fun onError(error: Int) {
-                val msg = when (error) {
-                    android.speech.SpeechRecognizer.ERROR_NO_MATCH, android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
-                        tr("Không nghe rõ, thử lại nhé", "Didn't catch that, try again")
-                    android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
-                        tr("Lỗi mạng khi nhận giọng nói", "Network error")
-                    android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        tr("Chưa cho phép micro", "Microphone permission missing")
-                    else -> tr("Không nhận được giọng nói", "Voice input failed")
-                }
-                toast(msg)
-                stopVoice(false)
-            }
-            override fun onResults(results: Bundle?) {
-                val t = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) {
-                    val ic = currentInputConnection
-                    val before = ic?.getTextBeforeCursor(1, 0)?.toString() ?: ""
-                    val pre = if (before.isNotEmpty() && !before.endsWith(" ") && !before.endsWith("\n")) " " else ""
-                    ic?.commitText(pre + t, 1)
-                }
-                stopVoice(false)
-                updateAutoCap()
-            }
-            override fun onPartialResults(partialResults: Bundle?) {
-                val t = partialResults?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!t.isNullOrBlank()) bar?.showListening(t)
-            }
-            override fun onEvent(eventType: Int, params: Bundle?) {}
-        })
-        val intent = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, if (vi) "vi-VN" else "en-US")
-            .putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
-        try {
-            sr.startListening(intent)
-        } catch (e: Exception) {
-            toast(tr("Không bật được micro", "Could not start microphone"))
-            stopVoice(false)
-        }
-    }
-
-    private fun stopVoice(finish: Boolean) {
-        val sr = recognizer ?: run {
-            bar?.showListening(null)
-            return
-        }
-        if (finish) {
-            try {
-                sr.stopListening()
-            } catch (e: Exception) {
-            }
-            bar?.showListening(tr("Đang xử lý…", "Processing…"))
-            return
-        }
-        try {
-            sr.cancel()
-            sr.destroy()
-        } catch (e: Exception) {
-        }
-        recognizer = null
-        bar?.showListening(null)
-    }
+    internal var recognizer: android.speech.SpeechRecognizer? = null
 
     private fun sendCtrl(code: Int, shiftOn: Boolean) {
         val ic = currentInputConnection ?: return
@@ -623,7 +527,7 @@ class GinIME : InputMethodService(), KbListener {
         shown = t
     }
 
-    private fun commitComposing() {
+    internal fun commitComposing() {
         if (raw.isEmpty()) return
         shown = ""
         if (!direct) currentInputConnection?.finishComposingText()
@@ -632,7 +536,7 @@ class GinIME : InputMethodService(), KbListener {
         bar?.showSuggestions(emptyList())
     }
 
-    private fun updateAutoCap() {
+    internal fun updateAutoCap() {
         if (page != Layouts.LETTERS || shift == 2) return
         if (!P.autoCap(this) || quietField) {
             if (shift == 1) {
@@ -655,7 +559,7 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         val isLetter = text.length == 1 && text[0].isLetter()
         val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
-        if (!noCompose && (isLetter || vniDigit)) {
+        if (isLetter || vniDigit) {
             raw.append(text)
             updateComposing()
         } else {
@@ -844,94 +748,6 @@ class GinIME : InputMethodService(), KbListener {
         }
     }
 
-    private fun readClip() {
-        if (!P.clipOn(this)) return
-        try {
-            val cm = getSystemService(ClipboardManager::class.java) ?: return
-            val clipData = cm.primaryClip ?: return
-            val desc = clipData.description
-            val secret = Build.VERSION.SDK_INT >= 24 && desc?.extras?.getBoolean(ClipDescription.EXTRA_IS_SENSITIVE) == true
-            if (secret && !P.clipSecret(this)) return
-            if (clipData.itemCount == 0) return
-            val item0 = clipData.getItemAt(0)
-            val uri = item0.uri
-            if (uri != null && (item0.text.isNullOrEmpty())) {
-                val mime = contentResolver.getType(uri) ?: (0 until (desc?.mimeTypeCount ?: 0)).map { desc!!.getMimeType(it) }.firstOrNull { it.startsWith("image/") }
-                if (mime != null && mime.startsWith("image/")) {
-                    val ikey = "${desc?.timestamp ?: 0L}:img:$uri"
-                    val pr = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-                    if (pr.getString("clipSeen", "") == ikey) return
-                    pr.edit().putString("clipSeen", ikey).apply()
-                    Thread {
-                        val k = ClipStore.addImage(this, uri, mime)
-                        if (k != null) clipHandler.post {
-                            lastClip = k
-                            lastClipTime = System.currentTimeMillis()
-                            clip?.refresh()
-                            updateClipChip()
-                        }
-                    }.start()
-                    return
-                }
-            }
-            val t = item0.coerceToText(this)?.toString() ?: return
-            if (t.isBlank()) return
-            val key = "${desc?.timestamp ?: 0L}:${t.length}:${t.hashCode()}"
-            val prefs = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-            if (prefs.getString("clipSeen", "") == key) return
-            prefs.edit().putString("clipSeen", key).apply()
-            run {
-                lastClip = t
-                lastClipTime = System.currentTimeMillis()
-                ClipStore.add(this, t, secret)
-                updateClipChip()
-            }
-        } catch (e: Exception) {
-        }
-    }
+    internal val clipExpire = Runnable { updateClipChip() }
 
-    private val clipExpire = Runnable { updateClipChip() }
-
-    private fun pasteImage(key: String) {
-        try {
-            val f = ClipStore.imgFile(this, key)
-            if (!f.exists()) return
-            val mime = ClipStore.mimeOf(f.name)
-            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.clips", f)
-            val ei = currentInputEditorInfo
-            val accepts = ei?.contentMimeTypes?.any { ClipDescription.compareMimeTypes(mime, it) } == true
-            var done = false
-            if (accepts) {
-                val info = android.view.inputmethod.InputContentInfo(uri, ClipDescription("image", arrayOf(mime)), null)
-                done = currentInputConnection?.commitContent(info, android.view.inputmethod.InputConnection.INPUT_CONTENT_GRANT_READ_URI_PERMISSION, null) == true
-            }
-            if (!done) {
-                val cm = getSystemService(ClipboardManager::class.java) ?: return
-                cm.setPrimaryClip(android.content.ClipData.newUri(contentResolver, "image", uri))
-                android.widget.Toast.makeText(
-                    this,
-                    tr("Ô này không nhận ảnh trực tiếp. Đã chép ảnh, nhấn giữ ô nhập rồi chọn Dán.", "This field can't take images directly. Image copied, long-press the field and Paste."),
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            }
-        } catch (e: Exception) {
-        }
-    }
-
-    private fun fieldEmpty(): Boolean {
-        val ic = currentInputConnection ?: return false
-        val before = ic.getTextBeforeCursor(1, 0)
-        val after = ic.getTextAfterCursor(1, 0)
-        return before.isNullOrEmpty() && after.isNullOrEmpty()
-    }
-
-    private fun updateClipChip() {
-        val age = System.currentTimeMillis() - lastClipTime
-        if (lastClip.isNotEmpty() && ClipStore.load(this).none { it.text == lastClip }) lastClipTime = 0L
-        val recent = lastClip.isNotEmpty() && lastClipTime > 0L && age < 3 * 60_000
-        val show = recent && raw.isEmpty() && panel != "tools" && fieldEmpty()
-        bar?.setClip(if (show) lastClip else null)
-        clipHandler.removeCallbacks(clipExpire)
-        if (recent) clipHandler.postDelayed(clipExpire, 3 * 60_000 - age + 100)
-    }
 }
