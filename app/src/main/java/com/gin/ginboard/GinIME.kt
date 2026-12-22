@@ -822,9 +822,9 @@ class GinIME : InputMethodService(), KbListener {
 
     override fun feedback(k: Key) {
         when (P.vibrate(this)) {
-            "light" -> vib(12, 60)
-            "medium" -> vib(20, 140)
-            "strong" -> vib(32, 255)
+            "light" -> vib(VibrationEffect.EFFECT_TICK, 20)
+            "medium" -> vib(VibrationEffect.EFFECT_CLICK, 35)
+            "strong" -> vib(VibrationEffect.EFFECT_HEAVY_CLICK, 55)
         }
         if (P.sound(this)) {
             val am = getSystemService(AudioManager::class.java)
@@ -838,12 +838,17 @@ class GinIME : InputMethodService(), KbListener {
         }
     }
 
-    private fun vib(ms: Long, amp: Int) {
+    private fun vib(effect: Int, fallbackMs: Long) {
         val v = vibrator ?: return
+        if (!v.hasVibrator()) return
         try {
-            if (v.hasAmplitudeControl()) v.vibrate(VibrationEffect.createOneShot(ms, amp))
-            else v.vibrate(VibrationEffect.createOneShot(ms, VibrationEffect.DEFAULT_AMPLITUDE))
+            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(effect))
+            else v.vibrate(VibrationEffect.createOneShot(fallbackMs, VibrationEffect.DEFAULT_AMPLITUDE))
         } catch (e: Exception) {
+            try {
+                v.vibrate(VibrationEffect.createOneShot(fallbackMs, VibrationEffect.DEFAULT_AMPLITUDE))
+            } catch (e2: Exception) {
+            }
         }
     }
 
