@@ -25,6 +25,42 @@ public class Sim {
         }
     }
 
+    static void del() {
+        if (raw.length() > 0) {
+            VietEngine.Del d = VietEngine.deleteStep(raw.toString(), comp, MODE, MOD, STRICT);
+            if (d.kind == VietEngine.DEL_REPROCESS) {
+                raw.setLength(0);
+                raw.append(d.raw);
+                comp = VietEngine.process(raw.toString(), MODE, MOD, STRICT);
+            } else {
+                if (d.kind == VietEngine.DEL_LITERAL) out.append(d.text);
+                raw.setLength(0);
+                comp = "";
+            }
+        } else if (out.length() > 0) out.setLength(out.length() - 1);
+    }
+
+    static String deleteProblem(String w, String keys) {
+        reset();
+        for (char c : keys.toCharArray()) key(c);
+        if (!screen().equals(w)) return null;
+        String want = w;
+        while (!want.isEmpty()) {
+            del();
+            want = want.substring(0, want.length() - 1);
+            if (!screen().equals(want)) return "DEL " + w + " -> " + screen() + " (want " + want + ")";
+        }
+        reset();
+        for (char c : keys.toCharArray()) key(c);
+        del();
+        char last = w.charAt(w.length() - 1);
+        if ("bcdghklmnpqtvy".indexOf(last) >= 0) {
+            key(last);
+            if (!screen().equals(w)) return "RETYPE " + w + " -> " + screen();
+        }
+        return null;
+    }
+
     static String typeWord(String keys) {
         reset();
         for (char c : keys.toCharArray()) key(c);
@@ -112,6 +148,7 @@ public class Sim {
         Set<String> knownLines = new TreeSet<>();
         if (Files.exists(known)) for (String l : Files.readAllLines(known, StandardCharsets.UTF_8)) if (!l.isBlank()) knownLines.add(l);
         Set<String> fails = new TreeSet<>();
+        List<String> delProblems = new ArrayList<>();
         for (String w : words(a[0])) {
             String[][] cases = {
                 {"telex-end", w, telex(w, true)},
@@ -125,6 +162,12 @@ public class Sim {
             for (String[] cs : cases) {
                 MODE = cs[0].equals("vni") ? VietEngine.VNI : VietEngine.TELEX;
                 if (!ok(cs[2], cs[1])) fails.add(cs[0] + "\t" + tag + "\t" + cs[1] + "\t" + cs[2] + "\t" + typeWord(cs[2]));
+                else {
+                    MOD = false;
+                    String p = deleteProblem(cs[1], cs[2]);
+                    if (p != null) { MOD = true; p = deleteProblem(cs[1], cs[2]) == null ? null : p; MOD = false; }
+                    if (p != null) delProblems.add(cs[0] + " " + p);
+                }
             }
         }
         if (write) {
@@ -136,6 +179,7 @@ public class Sim {
             return;
         }
         int bad = 0;
+        for (String p : delProblems) { System.out.println(p); bad++; }
         Set<String> knownTagged = new TreeSet<>();
         for (String l : knownLines) if (l.split("\t")[1].equals(tag)) knownTagged.add(l);
         for (String f : fails) if (!knownTagged.contains(f)) {

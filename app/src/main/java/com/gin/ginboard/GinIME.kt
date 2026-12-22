@@ -749,27 +749,19 @@ class GinIME : InputMethodService(), KbListener {
                 bar?.showSuggestions(emptyList())
                 updateAutoCap()
             } else {
-                val target = cur.substring(0, cur.length - 1)
                 val mode = if (vi) P.typeMode(this) else VietEngine.OFF
-                val modern = P.modern(this)
-                val strict = P.strict(this)
-                val pop = raw.substring(0, raw.length - 1)
-                when {
-                    VietEngine.process(target, mode, modern, strict) == target -> {
+                val d = VietEngine.deleteStep(raw.toString(), cur, mode, P.modern(this), P.strict(this))
+                when (d.kind) {
+                    VietEngine.DEL_REPROCESS -> {
                         raw.setLength(0)
-                        raw.append(target)
-                        updateComposing()
-                    }
-                    VietEngine.process(pop, mode, modern, strict) == target -> {
-                        raw.setLength(0)
-                        raw.append(pop)
+                        raw.append(d.raw)
                         updateComposing()
                     }
                     else -> {
                         if (direct) {
-                            replaceShown(target)
+                            replaceShown(d.text)
                         } else {
-                            ic.setComposingText(target, 1)
+                            ic.setComposingText(d.text, 1)
                             ic.finishComposingText()
                         }
                         raw.setLength(0)

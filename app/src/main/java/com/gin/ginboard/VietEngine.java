@@ -303,6 +303,29 @@ public final class VietEngine {
         return false;
     }
 
+    public static final int DEL_CLEAR = 0, DEL_REPROCESS = 1, DEL_LITERAL = 2;
+
+    public static final class Del {
+        public final int kind;
+        public final String raw;
+        public final String text;
+
+        Del(int kind, String raw, String text) {
+            this.kind = kind;
+            this.raw = raw;
+            this.text = text;
+        }
+    }
+
+    public static Del deleteStep(String raw, String composing, int mode, boolean modern, boolean strict) {
+        if (composing.length() <= 1) return new Del(DEL_CLEAR, "", "");
+        String target = composing.substring(0, composing.length() - 1);
+        String pop = raw.substring(0, raw.length() - 1);
+        if (process(target, mode, modern, strict).equals(target)) return new Del(DEL_REPROCESS, target, target);
+        if (process(pop, mode, modern, strict).equals(target)) return new Del(DEL_REPROCESS, pop, target);
+        return new Del(DEL_LITERAL, "", target);
+    }
+
     public static String process(String raw, int mode, boolean modernTone) {
         return process(raw, mode, modernTone, false);
     }

@@ -8,3 +8,4 @@ J="java -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8 -cp $OUT"
 $J T
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt strict
+$J DelTest app/src/main/assets/vi.txt
