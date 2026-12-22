@@ -17,11 +17,11 @@ for m in re.finditer(r'\b(toggle|choice|slider|link|status)\(\s*[a-zA-Z]+,\s*tr\
 print('\n'.join(sorted(out)))
 PY
 }
-git show main:$F > /tmp/settings_main.kt 2>/dev/null
-extract /tmp/settings_main.kt > /tmp/set_main.txt
+if [ "$1" = "--write-baseline" ]; then git show main:$F > /tmp/settings_main.kt && extract /tmp/settings_main.kt > test/settings-baseline.txt; echo "wrote baseline"; exit 0; fi
+cp test/settings-baseline.txt /tmp/set_main.txt
 extract $F > /tmp/set_now.txt
 bad=0
-if ! diff /tmp/set_main.txt /tmp/set_now.txt > /tmp/set_diff.txt; then echo "AUDIT settings items differ from main:"; cat /tmp/set_diff.txt; bad=1; fi
+if ! diff /tmp/set_main.txt /tmp/set_now.txt > /tmp/set_diff.txt; then echo "AUDIT settings items differ from test/settings-baseline.txt:"; cat /tmp/set_diff.txt; bad=1; fi
 n=$(wc -l < /tmp/set_now.txt)
 grep -q 'P.put(this, "modern"' $F || { echo "AUDIT: modern callback missing"; bad=1; }
 grep -q 'recreate()' $F || { echo "AUDIT: recreate() missing"; bad=1; }

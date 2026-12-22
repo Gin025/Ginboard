@@ -1,0 +1,41 @@
+choice|Bo góc phím|auto
+choice|Chế độ màu|dark
+choice|Chế độ|off
+choice|Cỡ font|s
+choice|Cỡ thanh công cụ|s
+choice|Khoảng cách giữa các phím|auto
+choice|Kiểu gõ|Telex
+choice|Màu nhấn|accentS
+choice|Ngôn ngữ ứng dụng|auto
+choice|Phong cách|samsung
+choice|Rung|off
+choice|Vuốt trên phím cách|cursor
+choice|Đặt dấu|old
+link|Khôi phục cài đặt mặc định|
+link|Kiểm tra bản mới|
+link|Phiên bản|
+link|Tùy chỉnh thanh công cụ|
+link|Xóa mục nhạy cảm|
+link|Xóa toàn bộ lịch sử|
+slider|Chiều cao bàn phím|heightPct
+status|1. Bật Ginboard|
+status|2. Chọn Ginboard|
+status|3. Micro (tùy chọn)|
+toggle|Bàn phím tương phản cao|contrast
+toggle|Bóng đổ dưới phím|shadow
+toggle|Che mục nhạy cảm|clipMask
+toggle|Gạch chân chữ đang gõ|underline
+toggle|Gợi ý từ|suggest
+toggle|Hiện nền phím (phong cách 1)|shadow
+toggle|Hàng số|numRow
+toggle|Ký tự phụ trên phím|hints
+toggle|Lưu cả mật khẩu, mục nhạy cảm|clipSecret
+toggle|Lưu lịch sử sao chép|clipOn
+toggle|Nhấn cách 2 lần để thêm dấu chấm|dblSpace
+toggle|Nhấn giữ phím cách để đổi ngôn ngữ|spaceLong
+toggle|Phím emoji ở hàng dưới|emojiKey
+toggle|Phóng to phím khi bấm|preview
+toggle|Thanh công cụ bàn phím|toolbar
+toggle|Trả lại phím gốc khi gõ sai từ|strict
+toggle|Tự viết hoa đầu câu|autoCap
+toggle|Âm thanh khi gõ|sound
