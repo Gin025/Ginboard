@@ -43,6 +43,7 @@ class GinIME : InputMethodService(), KbListener {
     private var lastShiftTap = 0L
     private var vi = true
     private var noCompose = false
+    private var quietField = false
     private var direct = true
     private var shown = ""
     private var curPos = -1
@@ -234,7 +235,8 @@ class GinIME : InputMethodService(), KbListener {
         expect.clear()
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        noCompose = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME ||
+        noCompose = false
+        quietField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME ||
             (cls == InputType.TYPE_CLASS_TEXT && (
                 variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
                     variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
@@ -606,7 +608,7 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
-        if (P.suggest(this) && !noCompose) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
+        if (P.suggest(this) && !quietField) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
     }
 
     private fun replaceShown(t: String) {
@@ -632,7 +634,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun updateAutoCap() {
         if (page != Layouts.LETTERS || shift == 2) return
-        if (!P.autoCap(this) || noCompose) {
+        if (!P.autoCap(this) || quietField) {
             if (shift == 1) {
                 shift = 0
                 kb?.shift = 0
