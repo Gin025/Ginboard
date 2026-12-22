@@ -48,6 +48,12 @@ Mỗi đợt ra một bản APK riêng. Phần 1 dọn code để các đợt sa
 
 Người dùng chọn cách triển khai từng phần, mỗi phần một APK, bắt đầu bằng tối ưu code.
 
+## Quyết định của người viết (đánh dấu để người dùng kiểm tra)
+- **Từ mà bộ gõ hiện đã gõ sai:** chỉ kiểm tra các từ có dấu trong `vi.txt` (khoảng 4.156 từ). Khoảng 40 từ hiện gõ sai là tên nước ngoài viết liền như "kitô" hay "phaolô" (giới hạn đã biết, giống Unikey). Các từ này được ghi vào một danh sách "lỗi đã biết". Kiểm tra chỉ thất bại khi có từ sai **mới**, hoặc khi một từ trong danh sách lỗi đã biết bỗng gõ ra kết quả khác.
+- **Kiểu đặt dấu cũ/mới:** một từ được tính là đúng nếu khớp với một trong hai kiểu đặt dấu ("hòa" hoặc "hoà"). Toàn bộ bộ kiểm tra chạy hai lần: một lần với "Trả lại phím gốc khi gõ sai từ" tắt, một lần bật.
+- **Phím xóa:** tách phần tính toán thuần của phím xóa trong `GinIME.sendDel` ra thành một hàm riêng, không đụng tới Android, để kiểm tra được trên JVM. Cả GinIME lẫn bộ kiểm tra cùng gọi hàm này, logic giữ nguyên từng dòng. Kết quả mong đợi: xóa ký tự cuối thì màn hình còn đúng phần trước đó. Xóa một phụ âm cuối rồi gõ lại phụ âm đó thì ra lại đúng từ ban đầu.
+- **Độ mới của cài đặt:** giá trị đọc ra được lưu trong bộ nhớ và bị xóa ngay mỗi khi `P.put` chạy. Trang Cài đặt và bàn phím chạy cùng một tiến trình, nên mọi thay đổi vẫn có tác dụng ngay, kể cả thay đổi từ bên trong bàn phím như chế độ một tay hay thanh công cụ. Khi mở bàn phím vẫn kiểm tra số `ver` như hiện tại. Kết quả là hành vi người dùng thấy không đổi.
+
 ## Để người làm tự quyết
 - Tên và ranh giới chính xác của các file sau khi tách.
 - Cách tổ chức bộ kiểm tra trong CI: thư mục `test/`, chạy `javac` trực tiếp hay dùng unit test của Gradle, miễn chạy được trên GitHub Actions và làm build thất bại khi có lỗi.
