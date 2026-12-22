@@ -167,14 +167,14 @@ class SettingsActivity : AppCompatActivity() {
         query = q
         val holder = homeSearchHolder
         for (i in body.childCount - 1 downTo 0) if (body.getChildAt(i) !== holder) body.removeViewAt(i)
-        val hits = groups().flatMap { g -> g.items.filter { SearchText.matches(it.title, q) }.map { g to it } }
+        val hits = groups().flatMap { g -> g.items.filter { SearchText.hit(g.title, it.title, q) }.map { g to it } }
         if (hits.isEmpty()) {
             body.addView(tv(tr("Không tìm thấy", "No results"), 15f, sub).apply { setPadding(dp(10), dp(20), dp(10), 0) })
             return
         }
         val c = card()
         hits.forEach { (g, it) ->
-            c.addView(tv(g.title, 12f, accent, true).apply { setPadding(0, dp(12), 0, 0) })
+            c.addView(tv(g.title, 12f, Contrast.readable(accent, card), true).apply { setPadding(0, dp(12), 0, 0) })
             it.build(c)
         }
     }
@@ -451,7 +451,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun section(title: String): LinearLayout {
-        body.addView(tv(title, 14f, accent, true).apply { setPadding(dp(10), dp(20), dp(10), dp(8)) })
+        body.addView(tv(title, 14f, Contrast.readable(accent, bg), true).apply { setPadding(dp(10), dp(20), dp(10), dp(8)) })
         val c = LinearLayout(this)
         c.orientation = LinearLayout.VERTICAL
         c.background = roundBg(card, dpf(24))
@@ -468,7 +468,7 @@ class SettingsActivity : AppCompatActivity() {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.addView(tv(title, 17f, text))
-        val s = tv("", 13f, accent)
+        val s = tv("", 13f, Contrast.readable(accent, card))
         col.addView(s)
         r.addView(col, lp(0, WRAP, 1f))
         parent.addView(r, lp(MATCH, WRAP))
@@ -547,10 +547,10 @@ class SettingsActivity : AppCompatActivity() {
         val upd = {
             if (ok()) {
                 s.text = tr("✓ Đã xong", "✓ Done")
-                s.setTextColor(green)
+                s.setTextColor(Contrast.readable(green, card))
             } else {
                 s.text = tr("✗ Chưa xong – bấm để làm", "✗ Not yet – tap to do it")
-                s.setTextColor(red)
+                s.setTextColor(Contrast.readable(red, card))
             }
         }
         upd()

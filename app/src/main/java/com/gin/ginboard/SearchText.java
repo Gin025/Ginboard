@@ -14,12 +14,16 @@ public final class SearchText {
             char c = d.charAt(i);
             if (Character.getType(c) != Character.NON_SPACING_MARK) b.append(c);
         }
-        return b.toString().toLowerCase(Locale.ROOT).trim();
+        return b.toString().toLowerCase(Locale.ROOT).trim().replaceAll("\\s+", " ");
     }
 
     public static boolean matches(String title, String query) {
         String q = fold(query);
         if (q.isEmpty()) return false;
         return fold(title).contains(q);
+    }
+
+    public static boolean hit(String group, String title, String query) {
+        return matches(title, query) || matches(group, query);
     }
 }
