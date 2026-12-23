@@ -129,6 +129,7 @@ class GinIME : InputMethodService(), KbListener {
         k.preview = P.preview(this)
         k.spaceMode = P.spaceSwipe(this)
         k.spaceLongLang = P.spaceLong(this)
+        k.delSwipe = P.b(this, "delSwipe", false)
         k.rowCount = if (P.numRow(this)) 5 else 4
         kb = k
         val f = FrameLayout(this)
@@ -802,6 +803,22 @@ class GinIME : InputMethodService(), KbListener {
         }
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
         track(-1)
+        updateAutoCap()
+    }
+
+    override fun onDeleteWord() {
+        if (emojiQuery != null) return
+        commitComposing()
+        val ic = currentInputConnection ?: return
+        val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: return
+        var i = before.length
+        while (i > 0 && before[i - 1].isWhitespace()) i--
+        while (i > 0 && !before[i - 1].isWhitespace()) i--
+        val n = before.length - i
+        if (n > 0) {
+            ic.deleteSurroundingText(n, 0)
+            track(-n)
+        }
         updateAutoCap()
     }
 

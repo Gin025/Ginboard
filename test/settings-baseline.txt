@@ -48,5 +48,6 @@ toggle|Thanh công cụ bàn phím|toolbar
 toggle|Trả lại phím gốc khi gõ sai từ|strict
 toggle|Tìm emoji|emojiSearch
 toggle|Tự viết hoa đầu câu|autoCap
+toggle|Vuốt phím xóa để xóa cả từ|delSwipe
 toggle|Âm thanh khi gõ|sound
 toggle|Ảnh nền bàn phím|bgImg

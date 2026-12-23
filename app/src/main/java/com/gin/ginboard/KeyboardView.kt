@@ -19,6 +19,7 @@ interface KbListener {
     fun onChar(k: Key, text: String)
     fun onSpecial(k: Key)
     fun onDeleteRepeat()
+    fun onDeleteWord() {}
     fun onCursor(steps: Int)
     fun onSpaceSwipe()
     fun onSpaceLong()
@@ -32,6 +33,8 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     var preview = true
     var bgImage = false
     var spaceMode = "cursor"
+    var delSwipe = false
+    private var delWordFired = false
     var spaceLongLang = true
     var spaceLabel = ""
         set(v) {
@@ -273,6 +276,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         active = k
         activeId = id
         longFired = false
+        delWordFired = false
         spaceMoved = false
         spaceSwiped = false
         spaceStartX = x
@@ -294,6 +298,12 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private fun move(x: Float, y: Float) {
         val k = active ?: return
+        if (k.code == Key.DEL && delSwipe && !delWordFired && x < spaceStartX - context.dp(36)) {
+            delWordFired = true
+            h.removeCallbacks(repeatR)
+            l.onDeleteWord()
+            return
+        }
         if (altWin?.isShowing == true) {
             selectAlt(x, y)
             return
