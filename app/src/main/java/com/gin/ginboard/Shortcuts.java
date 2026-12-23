@@ -49,10 +49,14 @@ public final class Shortcuts {
             }
             String key = k.toString().trim();
             if (!sep || key.isEmpty()) continue;
-            m.remove(key);
+            removeIgnoreCase(m, key);
             m.put(key, v.toString());
         }
         return m;
+    }
+
+    public static void removeIgnoreCase(Map<String, String> m, String key) {
+        m.keySet().removeIf(k -> k.equalsIgnoreCase(key));
     }
 
     public static String matchCase(String word, String exp) {

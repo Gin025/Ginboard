@@ -33,6 +33,9 @@ public class ShortcutsTest {
         eq(Shortcuts.find(back, "", ""), null, "empty word");
         eq(Shortcuts.matchCase("K", "không"), "Không", "single letter capital stays first-cap");
 
+        Map<String, String> ci = Shortcuts.parse("ko=a\nKO=b");
+        eq(ci.size(), 1, "case-insensitive duplicate collapses");
+        eq(Shortcuts.find(ci, "ko", "ko"), "b", "case-insensitive duplicate keeps last");
         System.out.println(fail == 0 ? "ShortcutsTest: ALL OK" : "ShortcutsTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }

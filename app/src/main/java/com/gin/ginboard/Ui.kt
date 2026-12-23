@@ -151,8 +151,9 @@ object P {
         val sp = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
         val clips = sp.getString("clips", null)
         val recent = sp.getString("recentEmoji", null)
+        val shortcuts = sp.getString("shortcuts", null)
         val ver = sp.getInt("ver", 0)
-        sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putInt("ver", ver + 1).apply()
+        sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putString("shortcuts", shortcuts).putInt("ver", ver + 1).apply()
         P.invalidate()
     }
 }

@@ -467,7 +467,7 @@ class SettingsActivity : AppCompatActivity() {
                     ) { recreate() }
                 },
                 Item(tr("Khôi phục cài đặt mặc định", "Reset to default settings")) { p ->
-                    link(p, tr("Khôi phục cài đặt mặc định", "Reset to default settings"), { tr("Giữ lại lịch sử clipboard và emoji gần đây", "Clipboard and recent emoji are kept") }) {
+                    link(p, tr("Khôi phục cài đặt mặc định", "Reset to default settings"), { tr("Giữ lại lịch sử clipboard, emoji gần đây và danh sách gõ tắt", "Clipboard, recent emoji and shortcuts are kept") }) {
                         AlertDialog.Builder(this)
                             .setMessage(tr("Đưa mọi cài đặt về mặc định?", "Reset all settings to default?"))
                             .setPositiveButton(tr("Khôi phục", "Reset")) { _, _ ->

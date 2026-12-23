@@ -105,7 +105,7 @@ class ShortcutActivity : AppCompatActivity() {
                 }
                 val m = load()
                 if (oldKey != null) m.remove(oldKey)
-                m.remove(k)
+                Shortcuts.removeIgnoreCase(m, k)
                 m[k] = v
                 store(m)
             }

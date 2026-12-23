@@ -528,6 +528,10 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun shortcutFor(onSpace: Boolean): String? {
         if (!P.b(this, "shortcut", false) || quietField || raw.isEmpty()) return null
+        val it = currentInputEditorInfo?.inputType ?: 0
+        if ((it and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
+            (it and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+        ) return null
         val mode = P.s(this, "shortcutMode", "both")
         if (onSpace && mode == "suggest") return null
         if (!onSpace && mode == "space") return null
