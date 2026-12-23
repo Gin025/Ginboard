@@ -12,5 +12,6 @@ $J DelTest app/src/main/assets/vi.txt
 $J SearchTest
 $J BgImageTest
 $J ShortcutsTest
+$J EmojiSearchTest
 bash test/audit-prefs.sh
 bash test/audit-settings.sh
