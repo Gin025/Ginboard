@@ -34,6 +34,7 @@ toggle|Gạch chân chữ đang gõ|underline
 toggle|Gợi ý từ|suggest
 toggle|Hiện nền phím (phong cách 1)|shadow
 toggle|Hàng số|numRow
+toggle|Kaomoji & ký tự|kaomoji
 toggle|Ký tự phụ trên phím|hints
 toggle|Lưu cả mật khẩu, mục nhạy cảm|clipSecret
 toggle|Lưu lịch sử sao chép|clipOn

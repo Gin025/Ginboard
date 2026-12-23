@@ -27,6 +27,10 @@ class EmojiPanel(
     private val grid = GridView(c)
     private val tabs = mutableListOf<TextView>()
     private var items: List<String> = emptyList()
+    private var textMode = false
+    private var itemSize = 26f
+    private val extras: List<Pair<String, List<String>>> =
+        if (P.b(c, "kaomoji", false)) listOf("(^‿^)" to Kaomoji.FACES.toList(), "★" to Kaomoji.SYMBOLS.toList()) else emptyList()
 
     init {
         orientation = VERTICAL
@@ -42,16 +46,19 @@ class EmojiPanel(
             override fun getView(p: Int, v: View?, parent: ViewGroup?): View {
                 val t = (v as? TextView) ?: TextView(context).apply {
                     gravity = Gravity.CENTER
-                    textSize = 26f
                     layoutParams = AbsLp(context.dp(46))
                 }
+                t.textSize = itemSize
+                t.maxLines = 1
+                t.ellipsize = TextUtils.TruncateAt.END
+                t.setTextColor(th.text)
                 t.text = items[p]
                 return t
             }
         }
         grid.setOnItemClickListener { _, _, p, _ ->
             val e = items[p]
-            addRecentEmoji(context, e)
+            if (!textMode) addRecentEmoji(context, e)
             onEmoji(e)
         }
         addView(grid, lp(MATCH, 0, 1f))
@@ -74,14 +81,14 @@ class EmojiPanel(
 
         val tabRow = LinearLayout(c)
         tabRow.orientation = HORIZONTAL
-        val names = listOf("recent") + EmojiData.CATS.map { it.first }
-        val faces = listOf("🕒") + EmojiData.CATS.map { it.second.first() }
-        names.forEachIndexed { i, _ ->
-            val t = c.tv(faces[i], 20f, th.text)
+        val faces = listOf("🕒") + EmojiData.CATS.map { it.second.first() } + extras.map { it.first }
+        faces.forEachIndexed { i, _ ->
+            val t = c.tv(faces[i], if (i > EmojiData.CATS.size) 15f else 20f, th.text)
             t.gravity = Gravity.CENTER
             t.setOnClickListener { select(i) }
             tabs.add(t)
-            tabRow.addView(t, lp(c.dp(44), c.dp(40)))
+            tabRow.addView(t, lp(if (i > EmojiData.CATS.size) WRAP else c.dp(44), c.dp(40)))
+            if (i > EmojiData.CATS.size) t.setPadding(c.dp(8), 0, c.dp(8), 0)
         }
         val hs = HorizontalScrollView(c)
         hs.isHorizontalScrollBarEnabled = false
@@ -101,7 +108,17 @@ class EmojiPanel(
     private fun recent(): List<String> = recentEmoji(context)
 
     private fun select(i: Int) {
-        items = if (i == 0) recent() else EmojiData.CATS[i - 1].second
+        val cats = EmojiData.CATS.size
+        textMode = i > cats
+        val kao = i == cats + 1
+        grid.numColumns = if (kao) 3 else 8
+        itemSize = if (kao) 15f else if (textMode) 22f else 26f
+        items = when {
+            i == 0 -> recent()
+            i <= cats -> EmojiData.CATS[i - 1].second
+            else -> extras[i - cats - 1].second
+        }
+
         (grid.adapter as BaseAdapter).notifyDataSetChanged()
         grid.setSelection(0)
         tabs.forEachIndexed { k, t ->
