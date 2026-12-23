@@ -533,6 +533,15 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun onPick(w: String) {
         val ic = currentInputConnection ?: return
+        val es = emojiSugg
+        if (es != null && w == es) {
+            emojiSugg = null
+            commitComposing()
+            ic.commitText(" $es", 1)
+            track(es.length + 1)
+            addRecentEmoji(this, es)
+            return
+        }
         if (w.startsWith("\u0000clip:")) {
             commitComposing()
             val cv = w.removePrefix("\u0000clip:")
@@ -569,9 +578,13 @@ class GinIME : InputMethodService(), KbListener {
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
         val base = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
         val sc = shortcutFor(false)
-        bar?.showSuggestions(if (sc != null) listOf(sc) + base.filter { it != sc } else base)
+        var list = if (sc != null) listOf(sc) + base.filter { it != sc } else base
+        emojiSugg = if (vi && !quietField && P.b(this, "emojiSuggest", false)) EmojiSearch.exact(composing, EmojiAll.list) else null
+        emojiSugg?.let { e -> list = list.take(2).ifEmpty { listOf(composing) } + e }
+        bar?.showSuggestions(list)
     }
 
+    private var emojiSugg: String? = null
     private var scSrc: String? = null
     private var scMap: Map<String, String> = emptyMap()
 

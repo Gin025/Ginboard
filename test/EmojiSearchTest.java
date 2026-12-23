@@ -32,6 +32,9 @@ public class EmojiSearchTest {
         ok(!cho.isEmpty() && cho.get(0).equals("🐶"), "cho -> dog first " + cho);
         ok(EmojiSearch.search(",", all, 40).isEmpty(), "comma junk");
         ok(EmojiSearch.search("-", all, 40).isEmpty(), "dash junk");
+        ok("🐶".equals(EmojiSearch.exact("chó", noisy)), "exact cho -> dog " + EmojiSearch.exact("chó", noisy));
+        ok(EmojiSearch.exact("ch", noisy) == null, "exact needs whole word");
+        ok(EmojiSearch.exact("", noisy) == null, "exact empty");
         System.out.println(fail == 0 ? "EmojiSearchTest: ALL OK" : "EmojiSearchTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }

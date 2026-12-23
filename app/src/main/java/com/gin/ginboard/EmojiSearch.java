@@ -89,4 +89,16 @@ public final class EmojiSearch {
         java.util.Collections.sort(out, (a, b) -> rank.get(b) - rank.get(a));
         return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
     }
+
+    public static String exact(String word, List<String> emojis) {
+        String q = SearchText.fold(word == null ? "" : word);
+        if (q.isEmpty() || q.contains(" ")) return null;
+        Map<String, String> v = vi();
+        for (String e : emojis) {
+            String t = v.get(norm(e));
+            if (t == null) continue;
+            for (String w : words(t)) if (w.equals(q)) return e;
+        }
+        return null;
+    }
 }

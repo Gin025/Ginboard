@@ -31,6 +31,7 @@ toggle|Bóng đổ dưới phím|shadow
 toggle|Che mục nhạy cảm|clipMask
 toggle|Gõ tắt|shortcut
 toggle|Gạch chân chữ đang gõ|underline
+toggle|Gợi ý emoji|emojiSuggest
 toggle|Gợi ý từ|suggest
 toggle|Hiện nền phím (phong cách 1)|shadow
 toggle|Hàng số|numRow
