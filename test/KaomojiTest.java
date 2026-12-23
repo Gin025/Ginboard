@@ -24,6 +24,10 @@ public class KaomojiTest {
         check(Kaomoji.FACES, "faces");
         check(Kaomoji.SYMBOLS, "symbols");
         for (String s : Kaomoji.SYMBOLS) ok(s.codePointCount(0, s.length()) <= 2, "symbol too long: " + s);
+        java.util.List<String> sy = java.util.Arrays.asList(Kaomoji.SYMBOLS);
+        for (String e : new String[]{"💕", "➕", "➖", "➗", "⛅", "☔", "⚡", "⌚", "⌛", "⏰"}) ok(!sy.contains(e), "color emoji in symbols: " + e);
+        java.util.List<String> fa = java.util.Arrays.asList(Kaomoji.FACES);
+        ok(!fa.contains("( •_•)>⌐■-■") && !fa.contains("(￢_￢)"), "near-duplicate faces");
         System.out.println(fail == 0 ? "KaomojiTest: ALL OK" : "KaomojiTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }

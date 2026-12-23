@@ -49,9 +49,14 @@ class EmojiPanel(
                     layoutParams = AbsLp(context.dp(46))
                 }
                 t.textSize = itemSize
-                t.maxLines = 1
-                t.ellipsize = TextUtils.TruncateAt.END
-                t.setTextColor(th.text)
+                if (textMode) {
+                    t.maxLines = 2
+                    t.ellipsize = TextUtils.TruncateAt.END
+                    t.setTextColor(th.text)
+                } else {
+                    t.maxLines = Int.MAX_VALUE
+                    t.ellipsize = null
+                }
                 t.text = items[p]
                 return t
             }
@@ -112,13 +117,12 @@ class EmojiPanel(
         textMode = i > cats
         val kao = i == cats + 1
         grid.numColumns = if (kao) 3 else 8
-        itemSize = if (kao) 15f else if (textMode) 22f else 26f
+        itemSize = if (kao) 14f else if (textMode) 22f else 26f
         items = when {
             i == 0 -> recent()
             i <= cats -> EmojiData.CATS[i - 1].second
             else -> extras[i - cats - 1].second
         }
-
         (grid.adapter as BaseAdapter).notifyDataSetChanged()
         grid.setSelection(0)
         tabs.forEachIndexed { k, t ->
