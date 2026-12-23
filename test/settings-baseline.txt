@@ -1,6 +1,7 @@
 choice|Bo góc phím|auto
 choice|Chế độ màu|dark
 choice|Chế độ|off
+choice|Cách thay|space
 choice|Cỡ font|s
 choice|Cỡ thanh công cụ|s
 choice|Khoảng cách giữa các phím|auto
@@ -12,6 +13,7 @@ choice|Rung|off
 choice|Vuốt trên phím cách|cursor
 choice|Đặt dấu|old
 link|Chọn ảnh|
+link|Danh sách gõ tắt|
 link|Khôi phục cài đặt mặc định|
 link|Kiểm tra bản mới|
 link|Phiên bản|
@@ -27,6 +29,7 @@ status|3. Micro (tùy chọn)|
 toggle|Bàn phím tương phản cao|contrast
 toggle|Bóng đổ dưới phím|shadow
 toggle|Che mục nhạy cảm|clipMask
+toggle|Gõ tắt|shortcut
 toggle|Gạch chân chữ đang gõ|underline
 toggle|Gợi ý từ|suggest
 toggle|Hiện nền phím (phong cách 1)|shadow

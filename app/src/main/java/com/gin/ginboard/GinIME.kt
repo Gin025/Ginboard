@@ -518,7 +518,39 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
-        if (P.suggest(this) && !quietField) bar?.showSuggestions(Dict.suggest(composing, vi)) else bar?.showSuggestions(emptyList())
+        val base = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
+        val sc = shortcutFor(false)
+        bar?.showSuggestions(if (sc != null) listOf(sc) + base.filter { it != sc } else base)
+    }
+
+    private var scSrc: String? = null
+    private var scMap: Map<String, String> = emptyMap()
+
+    private fun shortcutFor(onSpace: Boolean): String? {
+        if (!P.b(this, "shortcut", false) || quietField || raw.isEmpty()) return null
+        val mode = P.s(this, "shortcutMode", "both")
+        if (onSpace && mode == "suggest") return null
+        if (!onSpace && mode == "space") return null
+        val src = P.s(this, "shortcuts", "")
+        if (src != scSrc) {
+            scSrc = src
+            scMap = Shortcuts.parse(src)
+        }
+        return Shortcuts.find(scMap, composing, raw.toString())
+    }
+
+    private fun replaceWord(w: String) {
+        val ic = currentInputConnection ?: return
+        if (direct) {
+            replaceShown(w)
+            shown = ""
+        } else {
+            ic.setComposingText(w, 1)
+            ic.finishComposingText()
+        }
+        raw.setLength(0)
+        composing = ""
+        bar?.showSuggestions(emptyList())
     }
 
     private fun replaceShown(t: String) {
@@ -596,6 +628,7 @@ class GinIME : InputMethodService(), KbListener {
             }
             Key.DEL -> sendDel()
             Key.SPACE -> {
+                shortcutFor(true)?.let { replaceWord(it) }
                 commitComposing()
                 val now = SystemClock.uptimeMillis()
                 val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""

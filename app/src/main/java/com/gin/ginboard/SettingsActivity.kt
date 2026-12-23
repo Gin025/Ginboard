@@ -443,6 +443,22 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Làm tối", "Darken")) { p ->
                     slider(p, tr("Làm tối", "Darken"), 0, 80, "bgDim", 30, "%")
                 },
+                Item(tr("Gõ tắt", "Text shortcuts")) { p ->
+                    toggle(p, tr("Gõ tắt", "Text shortcuts"), tr("Gõ từ viết tắt để ra cụm đầy đủ, vd: ko → không", "Type a short word to get the full text"), "shortcut", false)
+                },
+                Item(tr("Cách thay", "How to replace")) { p ->
+                    choice(p, tr("Cách thay", "How to replace"),
+                        arrayOf(tr("Tự thay khi bấm cách", "Replace on space"), tr("Chỉ hiện gợi ý để chọn", "Suggest only"), tr("Cả hai", "Both")),
+                        arrayOf("space", "suggest", "both"), "shortcutMode", "both")
+                },
+                Item(tr("Danh sách gõ tắt", "Shortcut list")) { p ->
+                    link(p, tr("Danh sách gõ tắt", "Shortcut list"), {
+                        val n = Shortcuts.parse(P.s(this, "shortcuts", "")).size
+                        if (n == 0) tr("Chưa có mục nào", "Empty") else tr("$n mục", "$n items")
+                    }) {
+                        startActivity(Intent(this, ShortcutActivity::class.java))
+                    }
+                },
             )),
             Group(tr("Khác", "Other"), Icon.SETTINGS, listOf(
                 Item(tr("Ngôn ngữ ứng dụng", "App language")) { p ->

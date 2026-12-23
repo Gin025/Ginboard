@@ -32,6 +32,10 @@
             android:name=".ToolbarActivity"
             android:exported="false" />
 
+        <activity
+            android:name=".ShortcutActivity"
+            android:exported="false" />
+
         <service
             android:name=".GinIME"
             android:exported="true"
