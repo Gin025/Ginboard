@@ -446,6 +446,9 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Tìm emoji", "Emoji search")) { p ->
                     toggle(p, tr("Tìm emoji", "Emoji search"), tr("Thêm nút kính lúp ở bảng emoji để tìm bằng chữ, vd: cuoi, tim", "Adds a search button to the emoji panel"), "emojiSearch", false)
                 },
+                Item(tr("Telex nâng cao", "Advanced Telex")) { p ->
+                    toggle(p, tr("Telex nâng cao", "Advanced Telex"), tr("Gõ nhanh: cc=ch, gg=gi, kk=kh, nn=ng, qq=qu, pp=ph, tt=th (đầu từ), uu=ươ", "Shortcuts for Vietnamese Telex"), "telexPlus", false)
+                },
                 Item(tr("Kaomoji & ký tự", "Kaomoji & symbols")) { p ->
                     toggle(p, tr("Kaomoji & ký tự", "Kaomoji & symbols"), tr("Thêm tab kaomoji (^‿^) và ký tự đặc biệt ★ vào bảng emoji", "Adds kaomoji and symbol tabs to the emoji panel"), "kaomoji", false)
                 },

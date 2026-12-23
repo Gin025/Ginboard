@@ -42,6 +42,7 @@ toggle|Nhấn cách 2 lần để thêm dấu chấm|dblSpace
 toggle|Nhấn giữ phím cách để đổi ngôn ngữ|spaceLong
 toggle|Phím emoji ở hàng dưới|emojiKey
 toggle|Phóng to phím khi bấm|preview
+toggle|Telex nâng cao|telexPlus
 toggle|Thanh công cụ bàn phím|toolbar
 toggle|Trả lại phím gốc khi gõ sai từ|strict
 toggle|Tìm emoji|emojiSearch

@@ -660,6 +660,11 @@ class GinIME : InputMethodService(), KbListener {
         val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
         if (isLetter || vniDigit) {
             raw.append(text)
+            if (vi && isLetter && P.typeMode(this) == VietEngine.TELEX && P.b(this, "telexPlus", false)) {
+                val r = TelexPlus.apply(raw.toString())
+                raw.setLength(0)
+                raw.append(r)
+            }
             updateComposing()
         } else {
             commitComposing()
