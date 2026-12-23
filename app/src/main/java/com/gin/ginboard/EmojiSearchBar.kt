@@ -56,7 +56,7 @@ class EmojiSearchBar(
 
     fun update(q: String) {
         if (q.isEmpty()) {
-            query.text = tr("Tìm emoji…", "Search emoji…")
+            query.text = context.tr("Tìm emoji…", "Search emoji…")
             query.setTextColor(th.sub)
         } else {
             query.text = q
@@ -65,7 +65,7 @@ class EmojiSearchBar(
         row.removeAllViews()
         val res = if (q.isBlank()) recentEmoji(context) else EmojiSearch.search(q, EmojiAll.list, 40)
         if (res.isEmpty() && q.isNotBlank()) {
-            row.addView(context.tv(tr("Không thấy", "No match"), 14f, th.sub))
+            row.addView(context.tv(context.tr("Không thấy", "No match"), 14f, th.sub))
             return
         }
         for (e in res) {
