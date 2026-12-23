@@ -13,5 +13,6 @@ $J SearchTest
 $J BgImageTest
 $J ShortcutsTest
 $J EmojiSearchTest
+$J KaomojiTest
 bash test/audit-prefs.sh
 bash test/audit-settings.sh
