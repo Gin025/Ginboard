@@ -47,24 +47,46 @@ public final class EmojiSearch {
         return n;
     }
 
-    private static boolean all(String text, String[] tokens) {
-        if (text == null || text.isEmpty()) return false;
-        for (String t : tokens) if (!text.contains(t)) return false;
-        return true;
+    private static String[] words(String text) {
+        return text == null ? new String[0] : text.split("[^\\p{L}\\p{N}]+");
+    }
+
+    private static int score(String text, String[] tokens) {
+        String[] ws = words(text);
+        int total = 0;
+        for (String t : tokens) {
+            int best = 0;
+            for (String w : ws) {
+                if (w.equals(t)) {
+                    best = 2;
+                    break;
+                }
+                if (best == 0 && w.startsWith(t)) best = 1;
+            }
+            if (best == 0) return 0;
+            total += best;
+        }
+        return total;
     }
 
     public static List<String> search(String query, List<String> emojis, int limit) {
         List<String> out = new ArrayList<>();
         String q = SearchText.fold(query == null ? "" : query);
-        if (q.isEmpty()) return out;
-        String[] tokens = q.split(" ");
-        List<String> second = new ArrayList<>();
+        List<String> tl = new ArrayList<>();
+        for (String t : words(q)) if (!t.isEmpty()) tl.add(t);
+        if (tl.isEmpty()) return out;
+        String[] tokens = tl.toArray(new String[0]);
+        final Map<String, Integer> rank = new HashMap<>();
         Map<String, String> v = vi();
         for (String e : emojis) {
-            if (all(v.get(norm(e)), tokens)) out.add(e);
-            else if (all(en(e), tokens)) second.add(e);
+            int sv = score(v.get(norm(e)), tokens);
+            int r = sv > 0 ? 100 + sv : score(en(e), tokens);
+            if (r > 0 && !rank.containsKey(e)) {
+                rank.put(e, r);
+                out.add(e);
+            }
         }
-        out.addAll(second);
+        java.util.Collections.sort(out, (a, b) -> rank.get(b) - rank.get(a));
         return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
     }
 }

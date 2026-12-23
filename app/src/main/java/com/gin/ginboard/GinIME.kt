@@ -238,6 +238,7 @@ class GinIME : InputMethodService(), KbListener {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
+        endEmojiSearch(false)
         if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }
@@ -403,6 +404,7 @@ class GinIME : InputMethodService(), KbListener {
         commitComposing()
         emojiQuery = StringBuilder()
         showPanel("kb")
+        if (page != Layouts.LETTERS) setPage(Layouts.LETTERS)
         bar?.visibility = View.GONE
         resizeBar?.visibility = View.GONE
         sbv.visibility = View.VISIBLE
