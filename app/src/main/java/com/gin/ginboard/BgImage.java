@@ -12,6 +12,20 @@ public final class BgImage {
         return new int[]{(sw - cw) / 2, (sh - ch) / 2, cw, ch};
     }
 
+    public static int exifDegrees(int orientation) {
+        switch (orientation) {
+            case 6: return 90;
+            case 3: return 180;
+            case 8: return 270;
+            default: return 0;
+        }
+    }
+
+    public static int dimMul(int pct) {
+        int v = 255 * (100 - Math.max(0, Math.min(pct, 100))) / 100;
+        return (v << 16) | (v << 8) | v;
+    }
+
     public static void dim(int[] px, int pct) {
         if (pct <= 0) return;
         int k = 100 - Math.min(pct, 100);

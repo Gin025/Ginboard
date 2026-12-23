@@ -42,6 +42,11 @@ public class BgImageTest {
         for (int p : dot) if ((p >>> 24) != 0xFF) alpha = false;
         ok(alpha, "blur keeps alpha");
 
+        ok(BgImage.exifDegrees(1) == 0 && BgImage.exifDegrees(6) == 90 && BgImage.exifDegrees(3) == 180 && BgImage.exifDegrees(8) == 270 && BgImage.exifDegrees(0) == 0, "exif degrees");
+        ok(BgImage.dimMul(0) == 0xFFFFFF, "dimMul 0");
+        int m = BgImage.dimMul(50);
+        ok(m == 0x7F7F7F || m == 0x808080, "dimMul 50 " + Integer.toHexString(m));
+        ok(BgImage.dimMul(100) == 0, "dimMul 100");
         System.out.println(fail == 0 ? "BgImageTest: ALL OK" : "BgImageTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }
