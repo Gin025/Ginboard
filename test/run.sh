@@ -10,5 +10,6 @@ $J Sim app/src/main/assets/vi.txt test/known-failures.txt
 $J Sim app/src/main/assets/vi.txt test/known-failures.txt strict
 $J DelTest app/src/main/assets/vi.txt
 $J SearchTest
+$J BgImageTest
 bash test/audit-prefs.sh
 bash test/audit-settings.sh
