@@ -11,6 +11,7 @@ choice|Phong cách|samsung
 choice|Rung|off
 choice|Vuốt trên phím cách|cursor
 choice|Đặt dấu|old
+link|Chọn ảnh|
 link|Khôi phục cài đặt mặc định|
 link|Kiểm tra bản mới|
 link|Phiên bản|
@@ -18,6 +19,8 @@ link|Tùy chỉnh thanh công cụ|
 link|Xóa mục nhạy cảm|
 link|Xóa toàn bộ lịch sử|
 slider|Chiều cao bàn phím|heightPct
+slider|Làm mờ|bgBlur
+slider|Làm tối|bgDim
 status|1. Bật Ginboard|
 status|2. Chọn Ginboard|
 status|3. Micro (tùy chọn)|
@@ -39,3 +42,4 @@ toggle|Thanh công cụ bàn phím|toolbar
 toggle|Trả lại phím gốc khi gõ sai từ|strict
 toggle|Tự viết hoa đầu câu|autoCap
 toggle|Âm thanh khi gõ|sound
+toggle|Ảnh nền bàn phím|bgImg

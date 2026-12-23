@@ -30,6 +30,18 @@ class SettingsActivity : AppCompatActivity() {
     private val green = 0xFF34C759.toInt()
     private val red = 0xFFF0524A.toInt()
     private var accent = ACCENTS[0]
+    private val pickBg = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) Thread {
+            val ok = KbBg.save(this, uri)
+            runOnUiThread {
+                if (ok) {
+                    P.put(this, "bgImgT", System.currentTimeMillis())
+                    refreshers.forEach { it() }
+                    toast(tr("Đã đặt ảnh nền", "Background set"))
+                } else toast(tr("Không đọc được ảnh này", "Couldn't read this picture"))
+            }
+        }.start()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -410,6 +422,26 @@ class SettingsActivity : AppCompatActivity() {
                             .setNegativeButton(tr("Hủy", "Cancel"), null)
                             .show()
                     }
+                },
+            )),
+            Group(tr("Tính năng thêm", "Extras"), Icon.IMAGE, listOf(
+                Item(tr("Ảnh nền bàn phím", "Keyboard background image")) { p ->
+                    toggle(p, tr("Ảnh nền bàn phím", "Keyboard background image"), tr("Đặt ảnh của bạn làm nền phím và thanh công cụ", "Use your picture behind the keys and toolbar"), "bgImg", false)
+                },
+                Item(tr("Chọn ảnh", "Choose picture")) { p ->
+                    link(p, tr("Chọn ảnh", "Choose picture"), { if (KbBg.file(this).exists()) tr("Đã chọn ảnh – bấm để đổi", "Picture set – tap to change") else tr("Chưa chọn ảnh", "No picture yet") }) {
+                        try {
+                            pickBg.launch("image/*")
+                        } catch (e: Exception) {
+                            toast(tr("Không mở được trình chọn ảnh", "Can't open the picture picker"))
+                        }
+                    }
+                },
+                Item(tr("Làm mờ", "Blur")) { p ->
+                    slider(p, tr("Làm mờ", "Blur"), 0, 25, "bgBlur", 0, "")
+                },
+                Item(tr("Làm tối", "Darken")) { p ->
+                    slider(p, tr("Làm tối", "Darken"), 0, 80, "bgDim", 30, "%")
                 },
             )),
             Group(tr("Khác", "Other"), Icon.SETTINGS, listOf(

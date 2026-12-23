@@ -34,6 +34,8 @@ class Smartbar(
     private val listenRow = LinearLayout(c)
     private val listenText = c.tv("", 15f, th.text)
 
+    var barBg = th.bar
+
     init {
         setBackgroundColor(th.bar)
         clipChip.visibility = View.GONE
@@ -99,11 +101,11 @@ class Smartbar(
                     true
                 }
                 android.view.DragEvent.ACTION_DRAG_EXITED, android.view.DragEvent.ACTION_DRAG_ENDED -> {
-                    setBackgroundColor(th.bar)
+                    setBackgroundColor(barBg)
                     true
                 }
                 android.view.DragEvent.ACTION_DROP -> {
-                    setBackgroundColor(th.bar)
+                    setBackgroundColor(barBg)
                     val d = e.clipData?.getItemAt(0)?.text?.toString() ?: ""
                     val act = d.substringAfter(":")
                     if (act.isNotEmpty()) dropOnBar(act, e.x)

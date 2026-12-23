@@ -97,9 +97,14 @@ class GinIME : InputMethodService(), KbListener {
         vi = P.vi(this)
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
-        root.setBackgroundColor(th.bg)
+        val bgOn = KbBg.on(this)
+        if (bgOn) root.background = BgDrawable(this, th.bg) else root.setBackgroundColor(th.bg)
         val sb = Smartbar(this, th, { onBarAction(it) }, { onPick(it) })
         bar = sb
+        if (bgOn) {
+            sb.barBg = 0
+            sb.setBackgroundColor(0)
+        }
         root.addView(sb, lp(MATCH, dp(P.barH(this))))
         if (!P.toolbar(this)) sb.visibility = View.GONE
         val rb = buildResizeBar()
@@ -109,6 +114,7 @@ class GinIME : InputMethodService(), KbListener {
 
         val k = KeyboardView(this, this)
         k.theme = th
+        k.bgImage = bgOn
         k.keyHdp = P.keyH(this)
         k.preview = P.preview(this)
         k.spaceMode = P.spaceSwipe(this)

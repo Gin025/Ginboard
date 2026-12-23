@@ -30,6 +30,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     var rowCount = 5
     var keyHdp = 52
     var preview = true
+    var bgImage = false
     var spaceMode = "cursor"
     var spaceLongLang = true
     var spaceLabel = ""
@@ -140,7 +141,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     override fun onDraw(cv: Canvas) {
         super.onDraw(cv)
-        cv.drawColor(theme.bg)
+        if (!bgImage) cv.drawColor(theme.bg)
         for (row in rows) for (k in row) {
             if (k.code == Key.SPACER) continue
             r.set(k.x + gapH, k.y + gapV / 2, k.x + k.kw - gapH, k.y + k.kh - gapV / 2)

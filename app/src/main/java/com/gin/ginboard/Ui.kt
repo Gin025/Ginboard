@@ -388,6 +388,7 @@ object Icon {
     const val STYLE = 28
     const val MIC = 29
     const val VIBRATE = 30
+    const val IMAGE = 31
 
     private val path = Path()
     private val rect = RectF()
@@ -581,6 +582,17 @@ object Icon {
                 rect.set(cx - h * 0.62f, cy - h * 0.45f, cx + h * 0.62f, cy + h * 0.55f)
                 cv.drawArc(rect, 0f, 180f, false, p)
                 cv.drawLine(cx, cy + h * 0.55f, cx, cy + h * 0.9f, p)
+            }
+            IMAGE -> {
+                rect.set(cx - h, cy - h * 0.75f, cx + h, cy + h * 0.75f)
+                cv.drawRoundRect(rect, h * 0.18f, h * 0.18f, p)
+                path.moveTo(cx - h * 0.75f, cy + h * 0.5f)
+                path.lineTo(cx - h * 0.2f, cy - h * 0.1f)
+                path.lineTo(cx + h * 0.15f, cy + h * 0.25f)
+                path.lineTo(cx + h * 0.4f, cy + h * 0.02f)
+                path.lineTo(cx + h * 0.75f, cy + h * 0.5f)
+                cv.drawPath(path, p)
+                cv.drawCircle(cx + h * 0.4f, cy - h * 0.38f, h * 0.13f, p)
             }
             VIBRATE -> {
                 rect.set(cx - h * 0.38f, cy - h * 0.8f, cx + h * 0.38f, cy + h * 0.8f)
