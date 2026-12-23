@@ -111,6 +111,16 @@ class GinIME : InputMethodService(), KbListener {
         resizeBar = rb
         rb.visibility = View.GONE
         root.addView(rb, lp(MATCH, dp(P.barH(this))))
+        emojiQuery = null
+        val esb = EmojiSearchBar(this, th, { e ->
+            currentInputConnection?.commitText(e, 1)
+            track(e.length)
+            addRecentEmoji(this, e)
+            searchBar?.update(emojiQuery?.toString() ?: "")
+        }, { endEmojiSearch(true) })
+        esb.visibility = View.GONE
+        searchBar = esb
+        root.addView(esb, lp(MATCH, dp(P.barH(this))))
 
         val k = KeyboardView(this, this)
         k.theme = th
@@ -266,6 +276,7 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        endEmojiSearch(false)
         stopVoice(false)
         commitComposing()
         kb?.cancelAll()
@@ -341,11 +352,13 @@ class GinIME : InputMethodService(), KbListener {
 
     internal fun showPanel(name: String) {
         val f = content ?: return
+        if (emojiQuery != null && name != "kb") closeSearchViews()
         if (name != "kb") commitComposing()
         val h = panelHeight()
         when (name) {
             "emoji" -> if (emoji == null) {
-                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1); track(s.length) }, { sendDel() }, { showPanel("kb") })
+                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1); track(s.length) }, { sendDel() }, { showPanel("kb") },
+                    if (P.b(this, "emojiSearch", false)) ({ startEmojiSearch() }) else null)
                 emoji = v
                 f.addView(v, FrameLayout.LayoutParams(MATCH, h))
             }
@@ -380,6 +393,40 @@ class GinIME : InputMethodService(), KbListener {
         clip?.visibility = if (name == "clip") View.VISIBLE else View.GONE
         tools?.visibility = if (name == "tools") View.VISIBLE else View.GONE
         edit?.visibility = if (name == "edit") View.VISIBLE else View.GONE
+    }
+
+    private var emojiQuery: StringBuilder? = null
+    private var searchBar: EmojiSearchBar? = null
+
+    private fun startEmojiSearch() {
+        val sbv = searchBar ?: return
+        commitComposing()
+        emojiQuery = StringBuilder()
+        showPanel("kb")
+        bar?.visibility = View.GONE
+        resizeBar?.visibility = View.GONE
+        sbv.visibility = View.VISIBLE
+        sbv.update("")
+    }
+
+    private fun closeSearchViews() {
+        emojiQuery = null
+        searchBar?.visibility = View.GONE
+        bar?.visibility = if (P.toolbar(this)) View.VISIBLE else View.GONE
+    }
+
+    private fun endEmojiSearch(toEmoji: Boolean) {
+        if (emojiQuery == null) return
+        closeSearchViews()
+        if (toEmoji) showPanel("emoji")
+    }
+
+    private fun searchType(s: String?) {
+        val q = emojiQuery ?: return
+        if (s == null) {
+            if (q.isNotEmpty()) q.setLength(q.offsetByCodePoints(q.length, -1))
+        } else q.append(s)
+        searchBar?.update(q.toString())
     }
 
     private fun togglePanel(name: String) = showPanel(if (panel == name) "kb" else name)
@@ -598,6 +645,14 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onChar(k: Key, text: String) {
+        if (emojiQuery != null) {
+            searchType(text)
+            if (page == Layouts.LETTERS && shift == 1) {
+                shift = 0
+                kb?.shift = 0
+            }
+            return
+        }
         val ic = currentInputConnection ?: return
         val isLetter = text.length == 1 && text[0].isLetter()
         val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
@@ -617,6 +672,11 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onSpecial(k: Key) {
+        if (emojiQuery != null) when (k.code) {
+            Key.DEL -> return searchType(null)
+            Key.SPACE -> return searchType(" ")
+            Key.ENTER -> return endEmojiSearch(true)
+        }
         val ic = currentInputConnection
         when (k.code) {
             Key.SHIFT -> {
@@ -725,9 +785,10 @@ class GinIME : InputMethodService(), KbListener {
         updateAutoCap()
     }
 
-    override fun onDeleteRepeat() = sendDel()
+    override fun onDeleteRepeat() = if (emojiQuery != null) searchType(null) else sendDel()
 
     override fun onCursor(steps: Int) {
+        if (emojiQuery != null) return
         commitComposing()
         val ic = currentInputConnection ?: return
         val et = try {
@@ -749,12 +810,14 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onSpaceSwipe() {
+        if (emojiQuery != null) return
         commitComposing()
         toggleLang()
         toast(if (vi) "Tiếng Việt" else "English")
     }
 
     override fun onSpaceLong() {
+        if (emojiQuery != null) return
         toggleLang()
         toast(if (vi) "Tiếng Việt" else "English")
     }

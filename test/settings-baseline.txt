@@ -43,6 +43,7 @@ toggle|Phím emoji ở hàng dưới|emojiKey
 toggle|Phóng to phím khi bấm|preview
 toggle|Thanh công cụ bàn phím|toolbar
 toggle|Trả lại phím gốc khi gõ sai từ|strict
+toggle|Tìm emoji|emojiSearch
 toggle|Tự viết hoa đầu câu|autoCap
 toggle|Âm thanh khi gõ|sound
 toggle|Ảnh nền bàn phím|bgImg

@@ -443,6 +443,9 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Làm tối", "Darken")) { p ->
                     slider(p, tr("Làm tối", "Darken"), 0, 80, "bgDim", 30, "%")
                 },
+                Item(tr("Tìm emoji", "Emoji search")) { p ->
+                    toggle(p, tr("Tìm emoji", "Emoji search"), tr("Thêm nút kính lúp ở bảng emoji để tìm bằng chữ, vd: cuoi, tim", "Adds a search button to the emoji panel"), "emojiSearch", false)
+                },
                 Item(tr("Gõ tắt", "Text shortcuts")) { p ->
                     toggle(p, tr("Gõ tắt", "Text shortcuts"), tr("Gõ từ viết tắt để ra cụm đầy đủ, vd: ko → không", "Type a short word to get the full text"), "shortcut", false)
                 },

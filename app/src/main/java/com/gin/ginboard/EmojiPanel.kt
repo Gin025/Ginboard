@@ -21,7 +21,8 @@ class EmojiPanel(
     private val th: Theme,
     private val onEmoji: (String) -> Unit,
     private val onDelete: () -> Unit,
-    private val onAbc: () -> Unit
+    private val onAbc: () -> Unit,
+    private val onSearch: (() -> Unit)? = null
 ) : LinearLayout(c) {
     private val grid = GridView(c)
     private val tabs = mutableListOf<TextView>()
@@ -50,7 +51,7 @@ class EmojiPanel(
         }
         grid.setOnItemClickListener { _, _, p, _ ->
             val e = items[p]
-            addRecent(e)
+            addRecentEmoji(context, e)
             onEmoji(e)
         }
         addView(grid, lp(MATCH, 0, 1f))
@@ -64,6 +65,12 @@ class EmojiPanel(
         abc.background = roundBg(th.special, c.dpf(8))
         abc.setOnClickListener { onAbc() }
         bar.addView(abc, lp(c.dp(56), c.dp(36)).apply { setMargins(c.dp(6), 0, c.dp(4), 0) })
+
+        onSearch?.let { go ->
+            val s = IconView(c, Icon.SEARCH, th.text, 20f)
+            s.setOnClickListener { go() }
+            bar.addView(s, lp(c.dp(40), c.dp(36)))
+        }
 
         val tabRow = LinearLayout(c)
         tabRow.orientation = HORIZONTAL
@@ -91,15 +98,7 @@ class EmojiPanel(
 
     private class AbsLp(h: Int) : android.widget.AbsListView.LayoutParams(MATCH, h)
 
-    private fun recent(): List<String> =
-        P.s(context, "recentEmoji", "").split(" ").filter { it.isNotEmpty() }
-
-    private fun addRecent(e: String) {
-        val l = recent().toMutableList()
-        l.remove(e)
-        l.add(0, e)
-        P.putRaw(context, "recentEmoji", l.take(32).joinToString(" "))
-    }
+    private fun recent(): List<String> = recentEmoji(context)
 
     private fun select(i: Int) {
         items = if (i == 0) recent() else EmojiData.CATS[i - 1].second
