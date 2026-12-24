@@ -31,9 +31,26 @@ jobs:
         run: bash test/run.sh
 
       - name: Build
+        if: github.ref != 'refs/heads/main'
         run: |
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+
+      - name: Build release
+        if: github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_B64: ${{ secrets.GINBOARD_KEYSTORE_B64 }}
+          GINBOARD_KEY_PASS: ${{ secrets.GINBOARD_KEY_PASS }}
+        run: |
+          set -o pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$GINBOARD_KEY_PASS" ]; then
+            echo "::error title=Thieu khoa ky::Chua them GINBOARD_KEYSTORE_B64 va GINBOARD_KEY_PASS vao Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ginboard.jks"
+          export GINBOARD_KEYSTORE="$RUNNER_TEMP/ginboard.jks"
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          rm -f "$RUNNER_TEMP/ginboard.jks"
 
       - name: Report errors
         if: failure()
@@ -43,7 +60,7 @@ jobs:
 
       - name: Rename APK
         if: github.ref == 'refs/heads/main'
-        run: cp app/build/outputs/apk/debug/app-debug.apk Ginboard.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Ginboard.apk
 
       - uses: softprops/action-gh-release@v2
         if: github.ref == 'refs/heads/main'

@@ -17,11 +17,14 @@ android {
     }
 
     signingConfigs {
-        getByName("debug") {
-            storeFile = file("debug.keystore")
-            storePassword = "android"
-            keyAlias = "androiddebugkey"
-            keyPassword = "android"
+        create("ginboard") {
+            val ks = System.getenv("GINBOARD_KEYSTORE")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("GINBOARD_KEY_PASS")
+                keyAlias = "ginboard"
+                keyPassword = System.getenv("GINBOARD_KEY_PASS")
+            }
         }
     }
 
@@ -31,6 +34,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("ginboard")
         }
     }
 
