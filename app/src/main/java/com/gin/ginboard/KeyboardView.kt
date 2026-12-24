@@ -35,6 +35,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     var spaceMode = "cursor"
     var delSwipe = false
     private var delWordFired = false
+    private var delRepeating = false
     var spaceLongLang = true
     var spaceLabel = ""
         set(v) {
@@ -89,6 +90,8 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private val longR = Runnable { onLong() }
     private val repeatR = object : Runnable {
         override fun run() {
+            if (!delRepeating && delSwipe) l.onSpecial(active ?: return)
+            delRepeating = true
             l.onDeleteRepeat()
             h.postDelayed(this, 55)
         }
@@ -277,6 +280,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         activeId = id
         longFired = false
         delWordFired = false
+        delRepeating = false
         spaceMoved = false
         spaceSwiped = false
         spaceStartX = x
@@ -290,7 +294,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             }
             Key.SPACE -> if (spaceLongLang) h.postDelayed(longR, 600)
             Key.DEL -> {
-                l.onSpecial(k)
+                if (!delSwipe) l.onSpecial(k)
                 h.postDelayed(repeatR, 400)
             }
         }
@@ -298,7 +302,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private fun move(x: Float, y: Float) {
         val k = active ?: return
-        if (k.code == Key.DEL && delSwipe && !delWordFired && x < spaceStartX - context.dp(36)) {
+        if (k.code == Key.DEL && delSwipe && !delWordFired && !delRepeating && x < spaceStartX - context.dp(36)) {
             delWordFired = true
             h.removeCallbacks(repeatR)
             l.onDeleteWord()
@@ -350,7 +354,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             } else if (!longFired) {
                 when (k.code) {
                     Key.CHAR -> l.onChar(k, display(k))
-                    Key.DEL -> {}
+                    Key.DEL -> if (delSwipe && !delWordFired && !delRepeating) l.onSpecial(k)
                     Key.SPACE -> if (!spaceMoved) l.onSpecial(k)
                     Key.SPACER -> {}
                     else -> l.onSpecial(k)

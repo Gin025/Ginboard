@@ -35,6 +35,13 @@ public class EmojiSearchTest {
         ok("🐶".equals(EmojiSearch.exact("chó", noisy)), "exact cho -> dog " + EmojiSearch.exact("chó", noisy));
         ok(EmojiSearch.exact("ch", noisy) == null, "exact needs whole word");
         ok(EmojiSearch.exact("", noisy) == null, "exact empty");
+        List<String> full = Arrays.asList("😀", "🍀", "😣", "😶", "💥", "👻", "🤓", "⚽", "😂", "👌", "🦁", "🐵", "🐶", "❤️", "🐱");
+        for (String w : new String[]{"là", "có", "co", "không", "và", "mà", "một", "đã", "ra", "được", "từ", "khi", "nào", "mất", "cho", "ơi"})
+            ok(EmojiSearch.exact(w, full) == null, "no emoji for common word " + w + " -> " + EmojiSearch.exact(w, full));
+        ok("🐶".equals(EmojiSearch.exact("Chó", full)), "Chó -> dog");
+        ok("❤️".equals(EmojiSearch.exact("tim", full)), "tim -> heart");
+        ok("🐱".equals(EmojiSearch.exact("mèo", full)), "mèo -> cat");
+        ok("👻".equals(EmojiSearch.exact("ma", full)), "ma -> ghost");
         System.out.println(fail == 0 ? "EmojiSearchTest: ALL OK" : "EmojiSearchTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }

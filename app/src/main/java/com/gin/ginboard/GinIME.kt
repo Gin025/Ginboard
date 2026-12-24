@@ -538,9 +538,10 @@ class GinIME : InputMethodService(), KbListener {
         if (es != null && w == es) {
             emojiSugg = null
             commitComposing()
-            ic.commitText(" $es", 1)
-            track(es.length + 1)
+            ic.commitText(" $es ", 1)
+            track(es.length + 2)
             addRecentEmoji(this, es)
+            updateAutoCap()
             return
         }
         if (w.startsWith("\u0000clip:")) {
@@ -575,13 +576,13 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun updateComposing() {
         val ic = currentInputConnection ?: return
-        composing = if (vi) VietEngine.process(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this)) else raw.toString()
+        composing = if (vi) VietEngine.processPlus(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this), P.b(this, "telexPlus", false)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
         val base = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
         val sc = shortcutFor(false)
         var list = if (sc != null) listOf(sc) + base.filter { it != sc } else base
         emojiSugg = if (vi && !quietField && P.b(this, "emojiSuggest", false)) EmojiSearch.exact(composing, EmojiAll.list) else null
-        emojiSugg?.let { e -> list = list.take(2).ifEmpty { listOf(composing) } + e }
+        emojiSugg?.let { e -> if (e in list) emojiSugg = null else list = list.take(2).ifEmpty { listOf(composing) } + e }
         bar?.showSuggestions(list)
     }
 
@@ -674,11 +675,6 @@ class GinIME : InputMethodService(), KbListener {
         val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
         if (isLetter || vniDigit) {
             raw.append(text)
-            if (vi && isLetter && P.typeMode(this) == VietEngine.TELEX && P.b(this, "telexPlus", false)) {
-                val r = TelexPlus.apply(raw.toString())
-                raw.setLength(0)
-                raw.append(r)
-            }
             updateComposing()
         } else {
             commitComposing()
@@ -778,7 +774,7 @@ class GinIME : InputMethodService(), KbListener {
                 updateAutoCap()
             } else {
                 val mode = if (vi) P.typeMode(this) else VietEngine.OFF
-                val d = VietEngine.deleteStep(raw.toString(), cur, mode, P.modern(this), P.strict(this))
+                val d = VietEngine.deleteStep(raw.toString(), cur, mode, P.modern(this), P.strict(this), P.b(this, "telexPlus", false))
                 when (d.kind) {
                     VietEngine.DEL_REPROCESS -> {
                         raw.setLength(0)
@@ -810,10 +806,16 @@ class GinIME : InputMethodService(), KbListener {
         if (emojiQuery != null) return
         commitComposing()
         val ic = currentInputConnection ?: return
+        if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            ic.commitText("", 1)
+            updateAutoCap()
+            return
+        }
         val before = ic.getTextBeforeCursor(64, 0)?.toString() ?: return
         var i = before.length
         while (i > 0 && before[i - 1].isWhitespace()) i--
         while (i > 0 && !before[i - 1].isWhitespace()) i--
+        if (i == 0 && before.isNotEmpty() && Character.isLowSurrogate(before[0])) i = 1
         val n = before.length - i
         if (n > 0) {
             ic.deleteSurroundingText(n, 0)

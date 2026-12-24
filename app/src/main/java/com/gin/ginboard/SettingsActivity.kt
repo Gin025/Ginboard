@@ -447,7 +447,7 @@ class SettingsActivity : AppCompatActivity() {
                     toggle(p, tr("Tìm emoji", "Emoji search"), tr("Thêm nút kính lúp ở bảng emoji để tìm bằng chữ, vd: cuoi, tim", "Adds a search button to the emoji panel"), "emojiSearch", false)
                 },
                 Item(tr("Vuốt phím xóa để xóa cả từ", "Swipe delete to remove a word")) { p ->
-                    toggle(p, tr("Vuốt phím xóa để xóa cả từ", "Swipe delete to remove a word"), tr("Nhấn giữ phím ⌫ rồi vuốt sang trái", "Hold ⌫ and slide left"), "delSwipe", false)
+                    toggle(p, tr("Vuốt phím xóa để xóa cả từ", "Swipe delete to remove a word"), tr("Đặt ngón lên phím ⌫ rồi vuốt nhanh sang trái", "Quickly slide left from ⌫"), "delSwipe", false)
                 },
                 Item(tr("Gợi ý emoji", "Emoji suggestions")) { p ->
                     toggle(p, tr("Gợi ý emoji", "Emoji suggestions"), tr("Hiện emoji hợp với từ đang gõ trên thanh gợi ý, vd: chó → 🐶", "Show a matching emoji while typing"), "emojiSuggest", false)

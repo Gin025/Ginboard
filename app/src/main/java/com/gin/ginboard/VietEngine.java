@@ -318,11 +318,23 @@ public final class VietEngine {
     }
 
     public static Del deleteStep(String raw, String composing, int mode, boolean modern, boolean strict) {
+        return deleteStep(raw, composing, mode, modern, strict, false);
+    }
+
+    public static String processPlus(String raw, int mode, boolean modern, boolean strict, boolean plus) {
+        if (!plus || mode != TELEX) return process(raw, mode, modern, strict);
+        String ex = TelexPlus.expand(raw);
+        String r = process(ex, mode, modern, strict);
+        if (strict && r.equals(ex) && !ex.equals(raw)) return process(raw, mode, modern, strict);
+        return r;
+    }
+
+    public static Del deleteStep(String raw, String composing, int mode, boolean modern, boolean strict, boolean plus) {
         if (composing.length() <= 1) return new Del(DEL_CLEAR, "", "");
         String target = composing.substring(0, composing.length() - 1);
         String pop = raw.substring(0, raw.length() - 1);
-        if (process(target, mode, modern, strict).equals(target)) return new Del(DEL_REPROCESS, target, target);
-        if (process(pop, mode, modern, strict).equals(target)) return new Del(DEL_REPROCESS, pop, target);
+        if (processPlus(target, mode, modern, strict, plus).equals(target)) return new Del(DEL_REPROCESS, target, target);
+        if (processPlus(pop, mode, modern, strict, plus).equals(target)) return new Del(DEL_REPROCESS, pop, target);
         return new Del(DEL_LITERAL, "", target);
     }
 

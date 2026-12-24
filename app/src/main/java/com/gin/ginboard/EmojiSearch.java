@@ -90,15 +90,38 @@ public final class EmojiSearch {
         return out.size() > limit ? new ArrayList<>(out.subList(0, limit)) : out;
     }
 
-    public static String exact(String word, List<String> emojis) {
-        String q = SearchText.fold(word == null ? "" : word);
-        if (q.isEmpty() || q.contains(" ")) return null;
-        Map<String, String> v = vi();
-        for (String e : emojis) {
-            String t = v.get(norm(e));
-            if (t == null) continue;
-            for (String w : words(t)) if (w.equals(q)) return e;
+    private static Map<String, String> items;
+    private static final java.util.Set<String> COMMON = new java.util.HashSet<>(java.util.Arrays.asList(
+            "được", "không", "có", "là", "và", "một", "hai", "đi", "ra", "vào", "lên", "xuống", "nói", "xem", "hỏi", "chờ", "viết", "học", "đúng", "sai", "tốt", "trái", "phải", "nhìn", "gọi"));
+
+    private static String low(String s) {
+        return java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFC).toLowerCase(java.util.Locale.ROOT).trim();
+    }
+
+    private static synchronized Map<String, String> items() {
+        if (items == null) {
+            Map<String, String> m = new HashMap<>();
+            for (String line : EmojiWords.VI) {
+                int t = line.indexOf('\t');
+                if (t <= 0) continue;
+                String e = line.substring(0, t);
+                for (String it : line.substring(t + 1).split(",")) {
+                    String k = low(it);
+                    if (!k.isEmpty() && !k.contains(" ") && !m.containsKey(k)) m.put(k, e);
+                }
+            }
+            items = m;
         }
+        return items;
+    }
+
+    public static String exact(String word, List<String> emojis) {
+        String q = low(word == null ? "" : word);
+        if (q.isEmpty() || q.contains(" ") || COMMON.contains(q)) return null;
+        String e = items().get(q);
+        if (e == null) return null;
+        String ne = norm(e);
+        for (String x : emojis) if (norm(x).equals(ne)) return x;
         return null;
     }
 }
