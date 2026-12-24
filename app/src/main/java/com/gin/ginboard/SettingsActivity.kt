@@ -446,6 +446,24 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Tìm emoji", "Emoji search")) { p ->
                     toggle(p, tr("Tìm emoji", "Emoji search"), tr("Thêm nút kính lúp ở bảng emoji để tìm bằng chữ, vd: cuoi, tim", "Adds a search button to the emoji panel"), "emojiSearch", false)
                 },
+                Item(tr("Học từ của bạn", "Learn your words")) { p ->
+                    toggle(p, tr("Học từ của bạn", "Learn your words"), tr("Từ bạn hay gõ được đưa lên đầu gợi ý. Chỉ lưu trên máy, không học ở ô mật khẩu", "Words you type often are suggested first. Stored on this phone only"), "learnWords", false)
+                },
+                Item(tr("Gợi ý từ tiếp theo", "Next-word suggestions")) { p ->
+                    toggle(p, tr("Gợi ý từ tiếp theo", "Next-word suggestions"), tr("Sau dấu cách, gợi ý từ bạn hay gõ tiếp theo, vd: cảm → ơn", "After a space, suggest the word you usually type next"), "nextWord", false)
+                },
+                Item(tr("Xóa dữ liệu đã học", "Clear learned words")) { p ->
+                    link(p, tr("Xóa dữ liệu đã học", "Clear learned words"), { tr("Xóa các từ và cặp từ bàn phím đã học", "Remove everything the keyboard has learned") }) {
+                        AlertDialog.Builder(this)
+                            .setTitle(tr("Xóa dữ liệu đã học?", "Clear learned words?"))
+                            .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
+                                P.putRaw(this, "userDict", "")
+                                toast(tr("Đã xóa", "Cleared"))
+                            }
+                            .setNegativeButton(tr("Hủy", "Cancel"), null)
+                            .show()
+                    }
+                },
                 Item(tr("Vuốt phím xóa để xóa cả từ", "Swipe delete to remove a word")) { p ->
                     toggle(p, tr("Vuốt phím xóa để xóa cả từ", "Swipe delete to remove a word"), tr("Đặt ngón lên phím ⌫ rồi vuốt nhanh sang trái", "Quickly slide left from ⌫"), "delSwipe", false)
                 },

@@ -15,5 +15,6 @@ $J ShortcutsTest
 $J EmojiSearchTest
 $J KaomojiTest
 $J TelexPlusTest
+$J UserDictTest
 bash test/audit-prefs.sh
 bash test/audit-settings.sh

@@ -152,8 +152,9 @@ object P {
         val clips = sp.getString("clips", null)
         val recent = sp.getString("recentEmoji", null)
         val shortcuts = sp.getString("shortcuts", null)
+        val userDict = sp.getString("userDict", null)
         val ver = sp.getInt("ver", 0)
-        sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putString("shortcuts", shortcuts).putInt("ver", ver + 1).apply()
+        sp.edit().clear().putString("clips", clips).putString("recentEmoji", recent).putString("shortcuts", shortcuts).putString("userDict", userDict).putInt("ver", ver + 1).apply()
         P.invalidate()
     }
 }

@@ -18,6 +18,7 @@ link|Khôi phục cài đặt mặc định|
 link|Kiểm tra bản mới|
 link|Phiên bản|
 link|Tùy chỉnh thanh công cụ|
+link|Xóa dữ liệu đã học|
 link|Xóa mục nhạy cảm|
 link|Xóa toàn bộ lịch sử|
 slider|Chiều cao bàn phím|heightPct
@@ -32,9 +33,11 @@ toggle|Che mục nhạy cảm|clipMask
 toggle|Gõ tắt|shortcut
 toggle|Gạch chân chữ đang gõ|underline
 toggle|Gợi ý emoji|emojiSuggest
+toggle|Gợi ý từ tiếp theo|nextWord
 toggle|Gợi ý từ|suggest
 toggle|Hiện nền phím (phong cách 1)|shadow
 toggle|Hàng số|numRow
+toggle|Học từ của bạn|learnWords
 toggle|Kaomoji & ký tự|kaomoji
 toggle|Ký tự phụ trên phím|hints
 toggle|Lưu cả mật khẩu, mục nhạy cảm|clipSecret

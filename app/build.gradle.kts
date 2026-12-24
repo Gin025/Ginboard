@@ -11,8 +11,8 @@ android {
         applicationId = "com.gin.ginboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 57
-        versionName = "1.56"
+        versionCode = 58
+        versionName = "1.57"
     }
 
     signingConfigs {

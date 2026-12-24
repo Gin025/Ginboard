@@ -240,6 +240,8 @@ class GinIME : InputMethodService(), KbListener {
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         endEmojiSearch(false)
+        lastWord = null
+        if (learned == 0) udict = null
         if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }
@@ -279,6 +281,7 @@ class GinIME : InputMethodService(), KbListener {
 
     override fun onFinishInputView(finishingInput: Boolean) {
         endEmojiSearch(false)
+        saveDict()
         stopVoice(false)
         commitComposing()
         kb?.cancelAll()
@@ -563,8 +566,48 @@ class GinIME : InputMethodService(), KbListener {
         track(1)
         raw.setLength(0)
         composing = ""
+        learnWord(w)
         bar?.showSuggestions(emptyList())
+        showNext()
         updateAutoCap()
+    }
+
+    private var udict: UserDict? = null
+    private var lastWord: String? = null
+    private var learned = 0
+
+    private fun learnOn() = P.b(this, "learnWords", false) || P.b(this, "nextWord", false)
+
+    private fun canLearn(): Boolean {
+        if (!learnOn() || quietField) return false
+        val opt = currentInputEditorInfo?.imeOptions ?: 0
+        return (opt and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
+    }
+
+    private fun dict(): UserDict = udict ?: UserDict.parse(P.s(this, "userDict", "")).also { udict = it }
+
+    private fun learnWord(w: String) {
+        if (!canLearn()) {
+            lastWord = null
+            return
+        }
+        dict().learn(lastWord, w)
+        lastWord = w
+        if (++learned % 15 == 0) saveDict()
+    }
+
+    private fun saveDict() {
+        val d = udict ?: return
+        if (learned == 0) return
+        P.putRaw(this, "userDict", d.serialize())
+        learned = 0
+    }
+
+    private fun showNext() {
+        val w = lastWord ?: return
+        if (!P.b(this, "nextWord", false) || quietField || emojiQuery != null) return
+        val n = dict().next(w, 3)
+        if (n.isNotEmpty()) bar?.showSuggestions(n)
     }
 
     private fun toggleLang() {
@@ -578,7 +621,9 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         composing = if (vi) VietEngine.processPlus(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this), P.b(this, "telexPlus", false)) else raw.toString()
         if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
-        val base = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
+        val dictS = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
+        val mine = if (P.b(this, "learnWords", false) && !quietField) dict().prefix(composing, 2) else emptyList()
+        val base = (mine + dictS).distinctBy { it.lowercase() }.take(3)
         val sc = shortcutFor(false)
         var list = if (sc != null) listOf(sc) + base.filter { it != sc } else base
         emojiSugg = if (vi && !quietField && P.b(this, "emojiSuggest", false)) EmojiSearch.exact(composing, EmojiAll.list) else null
@@ -635,6 +680,7 @@ class GinIME : InputMethodService(), KbListener {
 
     internal fun commitComposing() {
         if (raw.isEmpty()) return
+        learnWord(composing)
         shown = ""
         if (!direct) currentInputConnection?.finishComposingText()
         raw.setLength(0)
@@ -678,6 +724,7 @@ class GinIME : InputMethodService(), KbListener {
             updateComposing()
         } else {
             commitComposing()
+            lastWord = null
             ic.commitText(text, 1)
             track(text.length)
         }
@@ -695,6 +742,7 @@ class GinIME : InputMethodService(), KbListener {
             Key.ENTER -> return endEmojiSearch(true)
         }
         val ic = currentInputConnection
+        if (k.code != Key.SPACE && k.code != Key.SHIFT && raw.isEmpty()) bar?.showSuggestions(emptyList())
         when (k.code) {
             Key.SHIFT -> {
                 val now = SystemClock.uptimeMillis()
@@ -724,11 +772,13 @@ class GinIME : InputMethodService(), KbListener {
                     ic?.commitText(" ", 1)
                     track(1)
                     lastSpaceTime = now
+                    showNext()
                 }
                 updateAutoCap()
             }
             Key.ENTER -> {
                 commitComposing()
+                lastWord = null
                 val info = currentInputEditorInfo
                 val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
                 val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
