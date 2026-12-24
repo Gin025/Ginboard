@@ -457,7 +457,7 @@ class SettingsActivity : AppCompatActivity() {
                         AlertDialog.Builder(this)
                             .setTitle(tr("Xóa dữ liệu đã học?", "Clear learned words?"))
                             .setPositiveButton(tr("Xóa", "Clear")) { _, _ ->
-                                P.putRaw(this, "userDict", "")
+                                LearnStore.clear(this)
                                 toast(tr("Đã xóa", "Cleared"))
                             }
                             .setNegativeButton(tr("Hủy", "Cancel"), null)

@@ -13,6 +13,7 @@ public final class UserDict {
     private final Map<String, String> spell = new HashMap<>();
     private final Map<String, Integer> pair = new HashMap<>();
     private final Map<String, String> pairSpell = new HashMap<>();
+    private final Map<String, String> folded = new HashMap<>();
 
     private static String key(String w) {
         return w.toLowerCase(Locale.ROOT);
@@ -28,24 +29,35 @@ public final class UserDict {
         if (!wordOk(word)) return;
         String k = key(word);
         count.merge(k, 1, Integer::sum);
-        spell.putIfAbsent(k, word);
+        setSpell(spell, k, word);
+        folded.computeIfAbsent(k, SearchText::fold);
+        String pk = null;
         if (wordOk(prev)) {
-            String pk = key(prev) + " " + k;
+            pk = key(prev) + " " + k;
             pair.merge(pk, 1, Integer::sum);
-            pairSpell.putIfAbsent(pk, word);
+            setSpell(pairSpell, pk, word);
         }
-        trim(count, spell);
-        trim(pair, pairSpell);
+        if (trim(count, spell, k)) folded.keySet().retainAll(count.keySet());
+        trim(pair, pairSpell, pk);
     }
 
-    private static void trim(Map<String, Integer> m, Map<String, String> sp) {
-        if (m.size() <= MAX) return;
+    private static void setSpell(Map<String, String> sp, String k, String w) {
+        String old = sp.get(k);
+        if (old == null || w.equals(w.toLowerCase(Locale.ROOT))) sp.put(k, w);
+    }
+
+    private static boolean trim(Map<String, Integer> m, Map<String, String> sp, String keep) {
+        if (m.size() <= MAX) return false;
+        for (Map.Entry<String, Integer> e : m.entrySet()) e.setValue(Math.max(1, e.getValue() / 2));
         List<Map.Entry<String, Integer>> l = new ArrayList<>(m.entrySet());
         l.sort((x, y) -> y.getValue() - x.getValue());
-        for (int i = MAX * 3 / 4; i < l.size(); i++) {
-            m.remove(l.get(i).getKey());
-            sp.remove(l.get(i).getKey());
+        List<String> drop = new ArrayList<>();
+        for (int i = MAX * 3 / 4; i < l.size(); i++) if (!l.get(i).getKey().equals(keep)) drop.add(l.get(i).getKey());
+        for (String d : drop) {
+            m.remove(d);
+            sp.remove(d);
         }
+        return true;
     }
 
     public int size() {
@@ -59,8 +71,10 @@ public final class UserDict {
         List<Map.Entry<String, Integer>> l = new ArrayList<>();
         for (Map.Entry<String, Integer> e : count.entrySet()) {
             String k = e.getKey();
-            if (k.equals(lp)) continue;
-            if (k.startsWith(lp) || SearchText.fold(k).startsWith(fp)) l.add(e);
+            if (k.equals(lp) || e.getValue() < 2) continue;
+            String f = folded.get(k);
+            if (f == null) folded.put(k, f = SearchText.fold(k));
+            if (k.startsWith(lp) || f.startsWith(fp)) l.add(e);
         }
         l.sort((x, y) -> y.getValue() != x.getValue().intValue() ? y.getValue() - x.getValue() : x.getKey().compareTo(y.getKey()));
         for (int i = 0; i < l.size() && out.size() < n; i++) out.add(spell.get(l.get(i).getKey()));
