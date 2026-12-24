@@ -68,7 +68,7 @@ object ClipStore {
             val dir = java.io.File(c.filesDir, "clips")
             dir.mkdirs()
             val f = java.io.File(dir, "$hex.$ext")
-            if (!f.exists()) f.writeBytes(bytes)
+            if (!f.exists()) f.writeBytes(bytes) else f.setLastModified(System.currentTimeMillis())
             val key = IMG + f.name
             add(c, key, secret)
             key
@@ -117,9 +117,10 @@ object ClipStore {
         var json = own.getString("clips", null)
         if (json == null) {
             json = P.s(c, "clips", "[]")
-            own.edit().putString("clips", json).commit()
-            c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().remove("clips").apply()
-            P.invalidate()
+            if (own.edit().putString("clips", json).commit()) {
+                c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().remove("clips").apply()
+                P.invalidate()
+            }
         }
         return parse(json).also { items = it }
     }

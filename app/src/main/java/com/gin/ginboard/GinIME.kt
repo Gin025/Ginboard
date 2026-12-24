@@ -213,7 +213,7 @@ class GinIME : InputMethodService(), KbListener {
         bar.setBackgroundColor(th.bar)
         val reset = centerText(tr("Đặt lại", "Reset"), 13f, th.text)
         reset.background = roundBg(th.key, dpf(16))
-        val done = centerText(tr("Hoàn tất", "Done"), 13f, if (Contrast.ratio(0xFFFFFFFF.toInt(), th.accent) >= 3.0) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
+        val done = centerText(tr("Hoàn tất", "Done"), 13f, if (Contrast.ratio(0xFFFFFFFF.toInt(), th.accent) >= 4.5) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
         done.background = roundBg(th.accent, dpf(16))
         val sk = SeekBar(this)
         sk.max = 80
@@ -412,7 +412,7 @@ class GinIME : InputMethodService(), KbListener {
         edit?.visibility = if (name == "edit") View.VISIBLE else View.GONE
     }
 
-    internal fun barOn() = P.toolbar(this) || P.suggest(this)
+    internal fun barOn() = P.toolbar(this)
 
     private var emojiQuery: StringBuilder? = null
     private var searchBar: EmojiSearchBar? = null

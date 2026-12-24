@@ -255,7 +255,7 @@ class ClipPanel(
             val top = context.tv((if (item.pin) "📌 " else "") + (k ?: ""), 11f, th.sub)
             box.addView(top)
         }
-        val t: View = if (ClipStore.isImg(item.text)) {
+        val t: View = if (ClipStore.isImg(item.text) && !masked) {
             val iv = android.widget.ImageView(context)
             iv.scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
             iv.setImageBitmap(ClipStore.thumb(context, item.text))
@@ -264,7 +264,7 @@ class ClipPanel(
             iv.layoutParams = lp(MATCH, if (th.samsung) MATCH else context.dp(90))
             iv
         } else {
-            val tt = context.tv(if (masked) "••••••••" else if (item.text.length > 300) item.text.take(300) + "…" else item.text, 14f, th.text)
+            val tt = context.tv(if (masked) (if (ClipStore.isImg(item.text)) "🖼 ••••••••" else "••••••••") else if (item.text.length > 300) item.text.take(300) + "…" else item.text, 14f, th.text)
             tt.maxLines = if (th.samsung) 5 else 3
             tt.ellipsize = TextUtils.TruncateAt.END
             tt

@@ -29,6 +29,7 @@ class EmojiPanel(
     private var items: List<String> = emptyList()
     private var textMode = false
     private var itemSize = 26f
+    private var curTab = 0
     private val extras: List<Pair<String, List<String>>> =
         if (P.b(c, "kaomoji", false)) listOf("(^‿^)" to Kaomoji.FACES.toList(), "★" to Kaomoji.SYMBOLS.toList()) else emptyList()
 
@@ -111,8 +112,6 @@ class EmojiPanel(
     private class AbsLp(h: Int) : android.widget.AbsListView.LayoutParams(MATCH, h)
 
     private fun recent(): List<String> = recentEmoji(context)
-
-    private var curTab = -1
 
     fun onShown() {
         if (curTab == 0) select(0)
