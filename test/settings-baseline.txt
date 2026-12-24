@@ -1,17 +1,17 @@
-choice|Bo góc phím|auto
-choice|Chế độ màu|dark
-choice|Chế độ|off
-choice|Cách thay|space
-choice|Cỡ font|s
-choice|Cỡ thanh công cụ|s
-choice|Khoảng cách giữa các phím|auto
-choice|Kiểu gõ|Telex
-choice|Màu nhấn|accentS
-choice|Ngôn ngữ ứng dụng|auto
-choice|Phong cách|samsung
-choice|Rung|off
-choice|Vuốt trên phím cách|cursor
-choice|Đặt dấu|old
+choice|Bo góc phím|radius|"auto"
+choice|Chế độ màu|colorMode|P.colorMode(this)
+choice|Chế độ|oneHand|"off"
+choice|Cách thay|shortcutMode|"both"
+choice|Cỡ font|fontSize|"m"
+choice|Cỡ thanh công cụ|barSize|"m"
+choice|Khoảng cách giữa các phím|gap|"auto"
+choice|Kiểu gõ|mode|"telex"
+choice|Màu nhấn|accentS|if (P.i(this, "accent", -1) < 0) "-1" else P.accent(this).toString()
+choice|Ngôn ngữ ứng dụng|uiLang|"auto"
+choice|Phong cách|style|P.style(this)
+choice|Rung|vibrate|"light"
+choice|Vuốt trên phím cách|spaceSwipe|P.spaceSwipe(this)
+choice|Đặt dấu|toneStyle|if (P.modern(this)) "new" else "old"
 link|Chọn ảnh|
 link|Danh sách gõ tắt|
 link|Khôi phục cài đặt mặc định|
@@ -21,38 +21,38 @@ link|Tùy chỉnh thanh công cụ|
 link|Xóa dữ liệu đã học|
 link|Xóa mục nhạy cảm|
 link|Xóa toàn bộ lịch sử|
-slider|Chiều cao bàn phím|heightPct
-slider|Làm mờ|bgBlur
-slider|Làm tối|bgDim
+slider|Chiều cao bàn phím|heightPct|100
+slider|Làm mờ|bgBlur|0
+slider|Làm tối|bgDim|30
 status|1. Bật Ginboard|
 status|2. Chọn Ginboard|
 status|3. Micro (tùy chọn)|
-toggle|Bàn phím tương phản cao|contrast
-toggle|Bóng đổ dưới phím|shadow
-toggle|Bấm xóa để hoàn tác sửa|autoFixUndo
-toggle|Che mục nhạy cảm|clipMask
-toggle|Gõ tắt|shortcut
-toggle|Gạch chân chữ đang gõ|underline
-toggle|Gợi ý emoji|emojiSuggest
-toggle|Gợi ý từ tiếp theo|nextWord
-toggle|Gợi ý từ|suggest
-toggle|Hiện nền phím (phong cách 1)|shadow
-toggle|Hàng số|numRow
-toggle|Học từ của bạn|learnWords
-toggle|Kaomoji & ký tự|kaomoji
-toggle|Ký tự phụ trên phím|hints
-toggle|Lưu cả mật khẩu, mục nhạy cảm|clipSecret
-toggle|Lưu lịch sử sao chép|clipOn
-toggle|Nhấn cách 2 lần để thêm dấu chấm|dblSpace
-toggle|Nhấn giữ phím cách để đổi ngôn ngữ|spaceLong
-toggle|Phím emoji ở hàng dưới|emojiKey
-toggle|Phóng to phím khi bấm|preview
-toggle|Telex nâng cao|telexPlus
-toggle|Thanh công cụ bàn phím|toolbar
-toggle|Trả lại phím gốc khi gõ sai từ|strict
-toggle|Tìm emoji|emojiSearch
-toggle|Tự sửa lỗi gõ|autoFix
-toggle|Tự viết hoa đầu câu|autoCap
-toggle|Vuốt phím xóa để xóa cả từ|delSwipe
-toggle|Âm thanh khi gõ|sound
-toggle|Ảnh nền bàn phím|bgImg
+toggle|Bàn phím tương phản cao|contrast|false
+toggle|Bóng đổ dưới phím|shadow|true
+toggle|Bấm xóa để hoàn tác sửa|autoFixUndo|true
+toggle|Che mục nhạy cảm|clipMask|true
+toggle|Gõ tắt|shortcut|false
+toggle|Gạch chân chữ đang gõ|underline|false
+toggle|Gợi ý emoji|emojiSuggest|false
+toggle|Gợi ý từ tiếp theo|nextWord|false
+toggle|Gợi ý từ|suggest|true
+toggle|Hiện nền phím (phong cách 1)|keyBoxes1|true
+toggle|Hàng số|numRow|true
+toggle|Học từ của bạn|learnWords|false
+toggle|Kaomoji & ký tự|kaomoji|false
+toggle|Ký tự phụ trên phím|hints|true
+toggle|Lưu cả mật khẩu, mục nhạy cảm|clipSecret|false
+toggle|Lưu lịch sử sao chép|clipOn|true
+toggle|Nhấn cách 2 lần để thêm dấu chấm|dblSpace|true
+toggle|Nhấn giữ phím cách để đổi ngôn ngữ|spaceLong|true
+toggle|Phím emoji ở hàng dưới|emojiKey|true
+toggle|Phóng to phím khi bấm|preview|true
+toggle|Telex nâng cao|telexPlus|false
+toggle|Thanh công cụ bàn phím|toolbar|true
+toggle|Trả lại phím gốc khi gõ sai từ|strict|false
+toggle|Tìm emoji|emojiSearch|false
+toggle|Tự sửa lỗi gõ|autoFix|false
+toggle|Tự viết hoa đầu câu|autoCap|true
+toggle|Vuốt phím xóa để xóa cả từ|delSwipe|false
+toggle|Âm thanh khi gõ|sound|false
+toggle|Ảnh nền bàn phím|bgImg|false

@@ -83,8 +83,14 @@ class ToolbarActivity : AppCompatActivity() {
         val reset = centerText(tr("Khôi phục mặc định", "Reset to default"), 15f, accent)
         reset.setPadding(0, dp(14), 0, dp(4))
         reset.setOnClickListener {
-            Toolbar.reset(this, samsung)
-            render()
+            androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(tr("Khôi phục thanh công cụ mặc định?", "Reset the toolbar to default?"))
+                .setPositiveButton(tr("Khôi phục", "Reset")) { _, _ ->
+                    Toolbar.reset(this, samsung)
+                    render()
+                }
+                .setNegativeButton(tr("Hủy", "Cancel"), null)
+                .show()
         }
         root.addView(reset, lp(MATCH, WRAP))
         setContentView(root)

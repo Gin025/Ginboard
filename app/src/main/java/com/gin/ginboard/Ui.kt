@@ -62,8 +62,16 @@ fun roundBg(color: Int, radius: Float) = GradientDrawable().apply {
 object P {
     private fun sp(c: Context) = c.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
     @Volatile private var cache: Map<String, *>? = null
-    private fun all(c: Context): Map<String, *> = cache ?: sp(c).all.also { cache = it }
+    private val gen = java.util.concurrent.atomic.AtomicInteger()
+    private fun all(c: Context): Map<String, *> {
+        cache?.let { return it }
+        val g = gen.get()
+        val m = sp(c).all
+        if (gen.get() == g) cache = m
+        return m
+    }
     fun invalidate() {
+        gen.incrementAndGet()
         cache = null
     }
     fun s(c: Context, k: String, d: String): String = all(c)[k] as? String ?: d

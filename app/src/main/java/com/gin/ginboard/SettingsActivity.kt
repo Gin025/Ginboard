@@ -37,7 +37,8 @@ class SettingsActivity : AppCompatActivity() {
                 if (ok) {
                     P.put(this, "bgImgT", System.currentTimeMillis())
                     refreshers.forEach { it() }
-                    toast(tr("Đã đặt ảnh nền", "Background set"))
+                    toast(if (P.b(this, "bgImg", false)) tr("Đã đặt ảnh nền", "Background set")
+                    else tr("Đã chọn ảnh. Bật \"Ảnh nền bàn phím\" để hiện", "Picture saved. Turn on \"Keyboard background image\" to show it"))
                 } else toast(tr("Không đọc được ảnh này", "Couldn't read this picture"))
             }
         }.start()
@@ -63,21 +64,51 @@ class SettingsActivity : AppCompatActivity() {
             }
         })
         showHome()
-        if (intent.getBooleanExtra("askMic", false) &&
-            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+        if (savedInstanceState == null) handleMicIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleMicIntent(intent)
+    }
+
+    private var micFromKeyboard = false
+
+    private fun handleMicIntent(i: Intent?) {
+        if (i?.getBooleanExtra("askMic", false) != true) return
+        i.removeExtra("askMic")
+        micFromKeyboard = true
+        askMic()
+    }
+
+    private fun micGranted() =
+        checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    private fun askMic() {
+        if (micGranted()) return
+        val asked = P.b(this, "micAsked", false)
+        if (asked && !shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            toast(tr("Micro đang bị chặn. Bật quyền Micro cho Ginboard trong phần Quyền.", "Microphone is blocked. Allow it for Ginboard under Permissions."))
+            open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null)))
+            return
         }
+        P.putRaw(this, "micAsked", true)
+        requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == 7) {
             if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                toast(tr("Đã cho phép micro. Quay lại và bấm 🎤 trên bàn phím.", "Microphone allowed. Go back and tap 🎤."))
-                finish()
+                if (micFromKeyboard) {
+                    toast(tr("Đã cho phép micro. Quay lại và bấm 🎤 trên bàn phím.", "Microphone allowed. Go back and tap 🎤."))
+                    finish()
+                } else toast(tr("Đã cho phép micro", "Microphone allowed"))
+                micFromKeyboard = false
             } else {
                 toast(tr("Chưa cho phép micro", "Microphone not allowed"))
+                micFromKeyboard = false
             }
         }
     }
@@ -118,9 +149,9 @@ class SettingsActivity : AppCompatActivity() {
             getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
         }
         status(start, tr("3. Micro (tùy chọn)", "3. Microphone (optional)"), tr("Cho phép để dùng nút 🎤 nhập bằng giọng nói", "Allow to use 🎤 voice input"), {
-            checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            micGranted()
         }) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 7)
+            askMic()
         }
         val test = EditText(this)
         test.hint = tr("Gõ thử ở đây…", "Try typing here…")
@@ -129,6 +160,12 @@ class SettingsActivity : AppCompatActivity() {
         test.background = roundBg(pal.field, dpf(12))
         test.setPadding(dp(14), dp(12), dp(14), dp(12))
         start.addView(test, lp(MATCH, WRAP).apply { setMargins(0, dp(8), 0, dp(6)) })
+    }
+
+    private fun findEdit(v: android.view.View): EditText? {
+        if (v is EditText) return v
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) findEdit(v.getChildAt(i))?.let { return it }
+        return null
     }
 
     private fun showHome() {
@@ -211,7 +248,10 @@ class SettingsActivity : AppCompatActivity() {
             override fun afterTextChanged(s: android.text.Editable?) {
                 val q = s?.toString() ?: ""
                 if (q.isBlank()) {
-                    if (searching) showHome()
+                    if (searching) {
+                        showHome()
+                        (homeSearchHolder?.let { findEdit(it) })?.requestFocus()
+                    }
                 } else showSearch(q)
             }
         })
@@ -258,7 +298,7 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Đặt dấu", "Tone placement")) { p ->
                     choice(p, tr("Đặt dấu", "Tone placement"),
                         arrayOf(tr("Kiểu cũ: hòa, thủy, khỏe", "Classic: hòa, thủy, khỏe"), tr("Kiểu mới: hoà, thuỷ, khoẻ", "Modern: hoà, thuỷ, khoẻ")),
-                        arrayOf("old", "new"), "toneStyle", "old"
+                        arrayOf("old", "new"), "toneStyle", if (P.modern(this)) "new" else "old"
                     ) { P.put(this, "modern", it == "new") }
                 },
                 Item(tr("Gợi ý từ", "Word suggestions")) { p ->
@@ -295,7 +335,7 @@ class SettingsActivity : AppCompatActivity() {
                     )
                 },
                 Item(tr("Màu nhấn", "Accent color")) { p ->
-                    choice(p, tr("Màu nhấn", "Accent color"), colorNames, arrayOf("0", "1", "2", "3", "4", "5"), "accentS", "0") {
+                    choice(p, tr("Màu nhấn", "Accent color"), arrayOf(tr("Mặc định", "Default")) + colorNames, arrayOf("-1", "0", "1", "2", "3", "4", "5"), "accentS", if (P.i(this, "accent", -1) < 0) "-1" else P.accent(this).toString()) {
                         P.put(this, "accent", it.toInt())
                         recreate()
                     }
@@ -606,6 +646,10 @@ class SettingsActivity : AppCompatActivity() {
         sk.max = max - min
         sk.progress = P.i(this, key, def).coerceIn(min, max) - min
         s.text = (sk.progress + min).toString() + unit
+        refreshers.add {
+            sk.progress = P.i(this, key, def).coerceIn(min, max) - min
+            s.text = (sk.progress + min).toString() + unit
+        }
         sk.setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(b: android.widget.SeekBar?, p: Int, fromUser: Boolean) {
                 s.text = (p + min).toString() + unit

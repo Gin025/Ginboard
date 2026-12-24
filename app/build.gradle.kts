@@ -11,8 +11,9 @@ android {
         applicationId = "com.gin.ginboard"
         minSdk = 26
         targetSdk = 34
-        versionCode = 60
-        versionName = "1.59"
+        val run = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()
+        versionCode = if (run != null) run + 100 else 60
+        versionName = if (run != null) "1.0.$run" else "dev"
     }
 
     signingConfigs {
@@ -25,6 +26,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            isDebuggable = false
+        }
         release {
             isMinifyEnabled = false
         }

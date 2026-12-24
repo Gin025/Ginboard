@@ -96,25 +96,36 @@ class ShortcutActivity : AppCompatActivity() {
         val b = AlertDialog.Builder(this)
             .setTitle(if (oldKey == null) tr("Thêm gõ tắt", "Add shortcut") else tr("Sửa gõ tắt", "Edit shortcut"))
             .setView(col)
-            .setPositiveButton(tr("Lưu", "Save")) { _, _ ->
-                val k = ek.text.toString().trim()
-                val v = ev.text.toString()
-                if (k.isEmpty() || v.isEmpty()) {
-                    toast(tr("Cần nhập cả hai ô", "Fill in both fields"))
-                    return@setPositiveButton
-                }
-                val m = load()
-                if (oldKey != null) m.remove(oldKey)
-                Shortcuts.removeIgnoreCase(m, k)
-                m[k] = v
-                store(m)
-            }
+            .setPositiveButton(tr("Lưu", "Save"), null)
             .setNegativeButton(tr("Hủy", "Cancel"), null)
         if (oldKey != null) b.setNeutralButton(tr("Xóa", "Delete")) { _, _ ->
             val m = load()
             m.remove(oldKey)
             store(m)
         }
-        b.show()
+        val dlg = b.show()
+        dlg.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            val k = ek.text.toString().trim()
+            val v = ev.text.toString()
+            if (k.isEmpty() || v.isEmpty()) {
+                toast(tr("Cần nhập cả hai ô", "Fill in both fields"))
+                return@setOnClickListener
+            }
+            val m = load()
+            val exists = m.keys.firstOrNull { it.equals(k, true) && it != oldKey }
+            if (exists != null && ek.tag != k) {
+                ek.tag = k
+                toast(tr("\"$exists\" đã có. Bấm Lưu lần nữa để thay.", "\"$exists\" exists. Tap Save again to replace it."))
+                return@setOnClickListener
+            }
+            val out = LinkedHashMap<String, String>()
+            for ((kk, vv) in m) {
+                if (kk == oldKey) out[k] = v
+                else if (!kk.equals(k, true)) out[kk] = vv
+            }
+            if (!out.containsKey(k)) out[k] = v
+            store(out)
+            dlg.dismiss()
+        }
     }
 }
