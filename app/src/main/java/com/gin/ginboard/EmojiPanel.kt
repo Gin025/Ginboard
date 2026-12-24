@@ -112,7 +112,14 @@ class EmojiPanel(
 
     private fun recent(): List<String> = recentEmoji(context)
 
+    private var curTab = -1
+
+    fun onShown() {
+        if (curTab == 0) select(0)
+    }
+
     private fun select(i: Int) {
+        curTab = i
         val cats = EmojiData.CATS.size
         textMode = i > cats
         val kao = i == cats + 1

@@ -23,6 +23,11 @@ class Smartbar(
     private val onPick: (String) -> Unit
 ) : FrameLayout(c) {
     private val tools = LinearLayout(c)
+    var toolsOff = false
+        set(v) {
+            field = v
+            refreshMode()
+        }
     private val sugg = LinearLayout(c)
     private val clipChip = c.tv("", 13f, th.text)
     private var chipText = ""
@@ -204,11 +209,12 @@ class Smartbar(
         if (composing || listenRow.visibility == View.VISIBLE) return
         val hasClip = chipText.isNotEmpty()
         clipRow.visibility = if (hasClip) View.VISIBLE else View.GONE
-        tools.visibility = if (hasClip) View.GONE else View.VISIBLE
+        tools.visibility = if (hasClip || toolsOff) View.GONE else View.VISIBLE
         sugg.visibility = View.GONE
     }
 
     fun showSuggestions(words: List<String>) {
+        if (listenRow.visibility == View.VISIBLE) return
         if (words.isEmpty()) {
             composing = false
             refreshMode()

@@ -98,6 +98,7 @@ class GinIME : InputMethodService(), KbListener {
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         val bgOn = KbBg.on(this)
+        if (!bgOn) KbBg.release()
         if (bgOn) root.background = BgDrawable(this, th.bg) else root.setBackgroundColor(th.bg)
         val sb = Smartbar(this, th, { onBarAction(it) }, { onPick(it) })
         bar = sb
@@ -106,7 +107,8 @@ class GinIME : InputMethodService(), KbListener {
             sb.setBackgroundColor(0)
         }
         root.addView(sb, lp(MATCH, dp(P.barH(this))))
-        if (!P.toolbar(this)) sb.visibility = View.GONE
+        sb.toolsOff = !P.toolbar(this)
+        if (!barOn()) sb.visibility = View.GONE
         val rb = buildResizeBar()
         resizeBar = rb
         rb.visibility = View.GONE
@@ -211,7 +213,7 @@ class GinIME : InputMethodService(), KbListener {
         bar.setBackgroundColor(th.bar)
         val reset = centerText(tr("Đặt lại", "Reset"), 13f, th.text)
         reset.background = roundBg(th.key, dpf(16))
-        val done = centerText(tr("Hoàn tất", "Done"), 13f, 0xFFFFFFFF.toInt())
+        val done = centerText(tr("Hoàn tất", "Done"), 13f, if (Contrast.ratio(0xFFFFFFFF.toInt(), th.accent) >= 3.0) 0xFFFFFFFF.toInt() else 0xFF000000.toInt())
         done.background = roundBg(th.accent, dpf(16))
         val sk = SeekBar(this)
         sk.max = 80
@@ -269,8 +271,12 @@ class GinIME : InputMethodService(), KbListener {
             else -> ","
         }
         showKeyboard()
+        if (resizeBar?.visibility == View.VISIBLE) kb?.let {
+            it.keyHdp = P.keyH(this)
+            it.requestLayout()
+        }
         resizeBar?.visibility = View.GONE
-        if (P.toolbar(this)) bar?.visibility = View.VISIBLE
+        if (barOn()) bar?.visibility = View.VISIBLE
         setPage(if (numeric) Layouts.NUMPAD else Layouts.LETTERS)
         shift = 0
         updateAutoCap()
@@ -372,7 +378,7 @@ class GinIME : InputMethodService(), KbListener {
                     if (P.b(this, "emojiSearch", false)) ({ startEmojiSearch() }) else null)
                 emoji = v
                 f.addView(v, FrameLayout.LayoutParams(MATCH, h))
-            }
+            } else emoji?.onShown()
             "clip" -> {
                 if (clip == null) {
                     val v = ClipPanel(this, th, { s ->
@@ -406,6 +412,8 @@ class GinIME : InputMethodService(), KbListener {
         edit?.visibility = if (name == "edit") View.VISIBLE else View.GONE
     }
 
+    internal fun barOn() = P.toolbar(this) || P.suggest(this)
+
     private var emojiQuery: StringBuilder? = null
     private var searchBar: EmojiSearchBar? = null
 
@@ -424,7 +432,7 @@ class GinIME : InputMethodService(), KbListener {
     private fun closeSearchViews() {
         emojiQuery = null
         searchBar?.visibility = View.GONE
-        bar?.visibility = if (P.toolbar(this)) View.VISIBLE else View.GONE
+        bar?.visibility = if (barOn()) View.VISIBLE else View.GONE
     }
 
     private fun endEmojiSearch(toEmoji: Boolean) {

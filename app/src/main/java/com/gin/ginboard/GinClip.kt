@@ -41,7 +41,7 @@ internal fun GinIME.readClip() {
                 if (pr.getString("clipSeen", "") == ikey) return
                 pr.edit().putString("clipSeen", ikey).apply()
                 Thread {
-                    val k = ClipStore.addImage(this, uri, mime)
+                    val k = ClipStore.addImage(this, uri, mime, secret)
                     if (k != null) clipHandler.post {
                         lastClip = k
                         lastClipTime = System.currentTimeMillis()
@@ -103,7 +103,7 @@ internal fun GinIME.fieldEmpty(): Boolean {
 
 internal fun GinIME.updateClipChip() {
     val age = System.currentTimeMillis() - lastClipTime
-    if (lastClip.isNotEmpty() && ClipStore.load(this).none { it.text == lastClip }) lastClipTime = 0L
+    if (lastClip.isNotEmpty() && lastClipTime > 0L && !ClipStore.has(this, lastClip)) lastClipTime = 0L
     val recent = lastClip.isNotEmpty() && lastClipTime > 0L && age < 3 * 60_000
     val show = recent && raw.isEmpty() && panel != "tools" && fieldEmpty()
     bar?.setClip(if (show) lastClip else null)

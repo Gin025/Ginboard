@@ -138,7 +138,7 @@ class ClipPanel(
         if (selected.isEmpty()) return
         val items = ClipStore.load(context).filter { it.text in selected }
         val pinAll = items.any { !it.pin }
-        for (it in items) if (it.pin != pinAll) ClipStore.togglePin(context, it.text)
+        ClipStore.setPin(context, selected.toSet(), pinAll)
         endSelect()
     }
 
@@ -249,7 +249,8 @@ class ClipPanel(
         box.orientation = VERTICAL
         box.background = roundBg(if (th.samsung) th.clipCard else th.key, th.radius + context.dpf(2))
         box.setPadding(context.dp(10), context.dp(9), context.dp(10), context.dp(9))
-        val k = kind(item.text)
+        val masked = item.secret && P.clipMask(context)
+        val k = if (masked) null else kind(item.text)
         if (k != null || item.pin) {
             val top = context.tv((if (item.pin) "📌 " else "") + (k ?: ""), 11f, th.sub)
             box.addView(top)
@@ -263,7 +264,7 @@ class ClipPanel(
             iv.layoutParams = lp(MATCH, if (th.samsung) MATCH else context.dp(90))
             iv
         } else {
-            val tt = context.tv(if (item.secret && P.clipMask(context)) "••••••••" else item.text, 14f, th.text)
+            val tt = context.tv(if (masked) "••••••••" else if (item.text.length > 300) item.text.take(300) + "…" else item.text, 14f, th.text)
             tt.maxLines = if (th.samsung) 5 else 3
             tt.ellipsize = TextUtils.TruncateAt.END
             tt
@@ -279,12 +280,14 @@ class ClipPanel(
             box.addView(r, 0)
         } else box.addView(t, tlp ?: lp(MATCH, WRAP))
         box.setOnClickListener {
+            if (confirm.visibility == VISIBLE) return@setOnClickListener
             if (selecting) {
                 if (!selected.remove(item.text)) selected.add(item.text)
                 refresh()
             } else onPaste(item.text)
         }
         box.setOnLongClickListener {
+            if (confirm.visibility == VISIBLE) return@setOnLongClickListener true
             if (selecting) {
                 if (!selected.remove(item.text)) selected.add(item.text)
                 refresh()

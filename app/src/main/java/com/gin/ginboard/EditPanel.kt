@@ -78,6 +78,7 @@ class EditPanel(
         if (act == "select") {
             selecting = !selecting
             selBtn.background = roundBg(if (selecting) th.accent else th.key, th.radius)
+            selBtn.setTextColor(if (selecting) Contrast.readable(th.text, th.accent) else th.text)
             return
         }
         onEdit(if (selecting && act in setOf("up", "down", "left", "right", "home", "end")) "sel_$act" else act)

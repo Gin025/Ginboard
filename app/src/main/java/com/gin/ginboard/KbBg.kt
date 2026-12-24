@@ -23,6 +23,14 @@ object KbBg {
 
     fun dim(c: Context) = P.i(c, "bgDim", 30).coerceIn(0, 80)
 
+    @Synchronized
+    fun release() {
+        key = ""
+        cache = null
+        srcKey = 0L
+        srcBm = null
+    }
+
     fun file(c: Context) = File(c.filesDir, "kb_bg.jpg")
 
     fun on(c: Context) = P.b(c, "bgImg", false) && file(c).exists()

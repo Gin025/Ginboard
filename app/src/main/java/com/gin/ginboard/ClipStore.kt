@@ -20,7 +20,11 @@ class ClipItem(val text: String, var pin: Boolean, val time: Long, val secret: B
 
 object ClipStore {
     const val IMG = "\u0001img:"
-    private val thumbs = HashMap<String, android.graphics.Bitmap>()
+    private val thumbs = object : android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
+    }
+    private var items: MutableList<ClipItem>? = null
+    private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun isImg(t: String) = t.startsWith(IMG)
 
@@ -36,7 +40,9 @@ object ClipStore {
         }
     }
 
-    fun addImage(c: Context, uri: android.net.Uri, mime: String): String? {
+    private fun sp(c: Context) = c.applicationContext.getSharedPreferences("ginboard_clips", Context.MODE_PRIVATE)
+
+    fun addImage(c: Context, uri: android.net.Uri, mime: String, secret: Boolean = false): String? {
         return try {
             val bytes = c.contentResolver.openInputStream(uri)?.use { inp ->
                 val out = java.io.ByteArrayOutputStream()
@@ -64,88 +70,132 @@ object ClipStore {
             val f = java.io.File(dir, "$hex.$ext")
             if (!f.exists()) f.writeBytes(bytes)
             val key = IMG + f.name
-            add(c, key)
+            add(c, key, secret)
             key
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }
 
     fun thumb(c: Context, t: String): android.graphics.Bitmap? {
-        thumbs[t]?.let { return it }
+        synchronized(thumbs) { thumbs.get(t)?.let { return it } }
         return try {
             val f = imgFile(c, t)
             val o = android.graphics.BitmapFactory.Options()
             o.inJustDecodeBounds = true
             android.graphics.BitmapFactory.decodeFile(f.path, o)
+            val target = (c.resources.displayMetrics.density * 150).toInt().coerceAtLeast(200)
             var s = 1
-            while (o.outWidth / (s * 2) >= 300 && o.outHeight / (s * 2) >= 300) s *= 2
+            while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= target) s *= 2
             val o2 = android.graphics.BitmapFactory.Options()
             o2.inSampleSize = s
             val b = android.graphics.BitmapFactory.decodeFile(f.path, o2) ?: return null
-            if (thumbs.size > 60) thumbs.clear()
-            thumbs[t] = b
+            synchronized(thumbs) { thumbs.put(t, b) }
             b
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             null
         }
     }
 
-    fun load(c: Context): MutableList<ClipItem> {
+    private fun parse(json: String): MutableList<ClipItem> {
         val out = mutableListOf<ClipItem>()
         try {
-            val a = JSONArray(P.s(c, "clips", "[]"))
+            val a = JSONArray(json)
             for (i in 0 until a.length()) {
                 val o = a.getJSONObject(i)
-                val it = ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"), o.optBoolean("s"))
-                out.add(it)
+                out.add(ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"), o.optBoolean("s")))
             }
         } catch (e: Exception) {
         }
         return out
     }
 
-    private fun save(c: Context, list: List<ClipItem>) {
+    @Synchronized
+    private fun list(c: Context): MutableList<ClipItem> {
+        items?.let { return it }
+        val own = sp(c)
+        var json = own.getString("clips", null)
+        if (json == null) {
+            json = P.s(c, "clips", "[]")
+            own.edit().putString("clips", json).commit()
+            c.getSharedPreferences("ginboard", Context.MODE_PRIVATE).edit().remove("clips").apply()
+            P.invalidate()
+        }
+        return parse(json).also { items = it }
+    }
+
+    @Synchronized
+    fun load(c: Context): MutableList<ClipItem> = ArrayList(list(c))
+
+    @Synchronized
+    fun has(c: Context, text: String) = list(c).any { it.text == text }
+
+    @Synchronized
+    private fun save(c: Context, l: List<ClipItem>) {
+        val copy = ArrayList(l)
+        items = copy
         val a = JSONArray()
-        for (it in list) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
-        P.putRaw(c, "clips", a.toString())
-        try {
-            val used = list.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
-            java.io.File(c.filesDir, "clips").listFiles()?.forEach { if (it.name !in used) it.delete() }
-            thumbs.keys.retainAll(list.map { it.text }.toSet())
-        } catch (e: Exception) {
+        for (it in copy) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
+        val json = a.toString()
+        val app = c.applicationContext
+        val used = copy.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
+        synchronized(thumbs) {
+            for (k in thumbs.snapshot().keys) if (copy.none { it.text == k }) thumbs.remove(k)
+        }
+        io.execute {
+            sp(app).edit().putString("clips", json).commit()
+            try {
+                val now = System.currentTimeMillis()
+                java.io.File(app.filesDir, "clips").listFiles()?.forEach {
+                    if (it.name !in used && now - it.lastModified() > 120_000 && !has(app, IMG + it.name)) it.delete()
+                }
+            } catch (e: Exception) {
+            }
         }
     }
 
-    fun isSecret(c: Context, text: String) = load(c).any { it.text == text && it.secret }
+    @Synchronized
+    fun isSecret(c: Context, text: String) = list(c).any { it.text == text && it.secret }
 
+    @Synchronized
     fun add(c: Context, text: String, secret: Boolean = false) {
         if (text.isBlank()) return
-        val list = load(c)
-        val old = list.firstOrNull { it.text == text }
-        list.remove(old)
-        list.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis(), secret || old?.secret == true))
-        save(c, list)
+        val l = ArrayList(list(c))
+        val old = l.firstOrNull { it.text == text }
+        l.remove(old)
+        l.add(0, ClipItem(text, old?.pin ?: false, System.currentTimeMillis(), secret || old?.secret == true))
+        save(c, l)
     }
 
+    @Synchronized
     fun togglePin(c: Context, text: String) {
-        val list = load(c)
-        list.firstOrNull { it.text == text }?.let { it.pin = !it.pin }
-        save(c, list)
+        val l = list(c).map { ClipItem(it.text, if (it.text == text) !it.pin else it.pin, it.time, it.secret) }
+        save(c, l)
     }
 
-    fun remove(c: Context, text: String) = save(c, load(c).filter { it.text != text })
+    @Synchronized
+    fun setPin(c: Context, texts: Set<String>, pin: Boolean) {
+        save(c, list(c).map { ClipItem(it.text, if (it.text in texts) pin else it.pin, it.time, it.secret) })
+    }
 
-    fun removeMany(c: Context, texts: Set<String>) = save(c, load(c).filter { it.text !in texts })
+    @Synchronized
+    fun remove(c: Context, text: String) = save(c, list(c).filter { it.text != text })
 
-    fun clearUnpinned(c: Context) = save(c, load(c).filter { it.pin })
+    @Synchronized
+    fun removeMany(c: Context, texts: Set<String>) = save(c, list(c).filter { it.text !in texts })
 
+    @Synchronized
+    fun clearUnpinned(c: Context) = save(c, list(c).filter { it.pin })
+
+    @Synchronized
     fun clearAll(c: Context) = save(c, emptyList())
 
+    @Synchronized
     fun clearSecret(c: Context): Int {
-        val list = load(c)
-        val keep = list.filter { !it.secret || it.pin }
+        val l = list(c)
+        val keep = l.filter { !it.secret || it.pin }
+        val n = l.size - keep.size
         save(c, keep)
-        return list.size - keep.size
+        return n
     }
 }
