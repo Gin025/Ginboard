@@ -241,6 +241,7 @@ class GinIME : InputMethodService(), KbListener {
         super.onStartInputView(info, restarting)
         endEmojiSearch(false)
         lastWord = null
+        lastFix = null
         if (learned == 0) udict = null
         if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
@@ -314,6 +315,7 @@ class GinIME : InputMethodService(), KbListener {
             currentInputConnection?.finishComposingText()
             bar?.showSuggestions(emptyList())
         }
+        if (lastFix != null && (newSelStart != newSelEnd || SystemClock.uptimeMillis() - fixTime > 250)) lastFix = null
         if (raw.isEmpty() && lastWord != null && SystemClock.uptimeMillis() - nextTime > 250) {
             lastWord = null
             bar?.showSuggestions(emptyList())
@@ -540,6 +542,7 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private fun onPick(w: String) {
+        lastFix = null
         val ic = currentInputConnection ?: return
         val es = emojiSugg
         if (es != null && w == es) {
@@ -663,10 +666,18 @@ class GinIME : InputMethodService(), KbListener {
     private var emojiSugg: String? = null
     private var lastFix: Pair<String, String>? = null
 
+    private var fixTime = 0L
+
     private fun autoFixFor(): String? {
         if (!vi || raw.isEmpty() || !P.b(this, "autoFix", false) || privateField()) return null
-        if (udict?.knows(composing) == true) return null
-        return Dict.fixer?.fix(composing)
+        val t = currentInputEditorInfo?.inputType ?: 0
+        val v = t and InputType.TYPE_MASK_VARIATION
+        if ((t and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0 || v == InputType.TYPE_TEXT_VARIATION_URI ||
+            v == InputType.TYPE_TEXT_VARIATION_PERSON_NAME || v == InputType.TYPE_TEXT_VARIATION_FILTER
+        ) return null
+        if (P.b(this, "shortcut", false) && shortcutAny() != null) return null
+        if (learnOn() && dict().knows(composing)) return null
+        return Dict.fixer()?.fix(composing)
     }
 
     private fun undoFix(f: Pair<String, String>): Boolean {
@@ -678,8 +689,12 @@ class GinIME : InputMethodService(), KbListener {
         track(-want.length)
         ic.commitText(f.second, 1)
         track(f.second.length)
-        dict().let { if (canLearn()) it.learn(null, f.second) }
-        Dict.fixer?.addKnown(f.second)
+        if (canLearn()) {
+            dict().learn(null, f.second)
+            dict().learn(null, f.second)
+            learned++
+        }
+        Dict.fixer()?.addKnown(f.second)
         lastWord = null
         bar?.showSuggestions(emptyList())
         updateAutoCap()
@@ -697,6 +712,10 @@ class GinIME : InputMethodService(), KbListener {
         val mode = P.s(this, "shortcutMode", "both")
         if (onSpace && mode == "suggest") return null
         if (!onSpace && mode == "space") return null
+        return shortcutAny()
+    }
+
+    private fun shortcutAny(): String? {
         val src = P.s(this, "shortcuts", "")
         if (src != scSrc) {
             scSrc = src
@@ -820,7 +839,11 @@ class GinIME : InputMethodService(), KbListener {
                 var fixed: Pair<String, String>? = null
                 if (sc != null) replaceWord(sc) else autoFixFor()?.let {
                     fixed = it to composing
+                    val prev = lastWord
                     replaceWord(it)
+                    lastWord = prev
+                    learnWord(it)
+                    fixTime = SystemClock.uptimeMillis()
                 }
                 commitComposing()
                 val now = SystemClock.uptimeMillis()
@@ -920,6 +943,7 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onDeleteWord() {
+        lastFix = null
         if (emojiQuery != null) return
         commitComposing()
         val ic = currentInputConnection ?: return
@@ -944,6 +968,7 @@ class GinIME : InputMethodService(), KbListener {
     override fun onDeleteRepeat() = if (emojiQuery != null) searchType(null) else sendDel()
 
     override fun onCursor(steps: Int) {
+        lastFix = null
         if (emojiQuery != null) return
         commitComposing()
         val ic = currentInputConnection ?: return

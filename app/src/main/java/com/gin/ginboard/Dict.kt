@@ -8,8 +8,14 @@ object Dict {
     @Volatile private var viKey: Array<String> = emptyArray()
     @Volatile private var en: Array<String> = emptyArray()
     @Volatile private var loading = false
-    @Volatile var fixer: AutoFix? = null
-        private set
+    @Volatile private var fixerObj: AutoFix? = null
+
+    fun fixer(): AutoFix? {
+        fixerObj?.let { return it }
+        val v = vi
+        if (v.isEmpty()) return null
+        return AutoFix(v.toList(), en.toList()).also { fixerObj = it }
+    }
 
     fun load(c: Context) {
         if (loading || vi.isNotEmpty()) return
@@ -23,7 +29,6 @@ object Dict {
                 vi = v
                 viKey = k
                 en = e
-                fixer = AutoFix(v.toList(), e.toList())
             } catch (ex: Exception) {
             }
             loading = false

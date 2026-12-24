@@ -61,7 +61,8 @@ public final class UserDict {
     }
 
     public boolean knows(String w) {
-        return w != null && count.containsKey(key(w));
+        Integer n = w == null ? null : count.get(key(w));
+        return n != null && n >= 2;
     }
 
     public int size() {

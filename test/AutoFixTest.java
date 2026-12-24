@@ -11,11 +11,11 @@ public class AutoFixTest {
     }
 
     public static void main(String[] a) {
-        List<String> vi = Arrays.asList("là", "và", "có", "của", "được", "không", "những", "nhưng", "chào", "bạn", "học", "trường", "người", "tôi", "mình", "thích", "nhà", "cho", "chó", "ăn");
+        List<String> vi = Arrays.asList("không", "tiền", "là", "và", "có", "của", "được", "không", "những", "nhưng", "chào", "bạn", "học", "trường", "người", "tôi", "mình", "thích", "nhà", "cho", "chó", "ăn");
         AutoFix f = new AutoFix(vi, new HashSet<>(Arrays.asList("hello", "the", "keyboard")));
         eq(f.fix("hcào"), "chào", "transposition");
         eq(f.fix("bjạn"), "bạn", "extra neighbor letter");
-        eq(f.fix("bạm"), "bạn", "neighbor substitution m~n");
+        eq(f.fix("bạm"), null, "typo that is itself a valid syllable is left alone");
         eq(f.fix("trườg"), "trường", "missing letter");
         eq(f.fix("ngươi"), null, "diacritic-only difference is not fixed");
         eq(f.fix("chào"), null, "correct word untouched");
@@ -32,6 +32,16 @@ public class AutoFixTest {
         for (int i = 0; i < AutoFix.CANDIDATES; i++) many.add("w" + i);
         many.add("zebra");
         eq(new AutoFix(many, new HashSet<>()).fix("zebrs"), null, "rare dictionary words are never used as a fix");
+        eq(f.fix("duoc"), null, "no-diacritic typing untouched");
+        eq(f.fix("triền"), null, "valid but unknown syllable untouched");
+        eq(f.fix("khôbg"), "không", "real typo with neighbor key");
+        eq(AutoFix.validShape("nguyen"), true, "shape nguyen");
+        eq(AutoFix.validShape("khobg"), false, "shape khobg");
+        eq(AutoFix.validShape("gi"), true, "shape gi");
+        eq(AutoFix.validShape("km"), false, "shape km");
+        eq(f.fix("trườngd"), null, "stray key at the end (likely a missed tone key) untouched");
+        eq(f.fix("chàoo"), null, "edits on the last letter are left alone (often a Telex tone key)");
+        eq(f.fix("chàp"), null, "last-letter substitution left alone");
         System.out.println(fail == 0 ? "AutoFixTest: ALL OK" : "AutoFixTest: " + fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }

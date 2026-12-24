@@ -18,12 +18,40 @@ public final class AutoFix {
     private final Map<Integer, List<String>> byLen = new HashMap<>();
     private final Set<String> known = new HashSet<>();
 
+    private static final Set<String> INI = new HashSet<>(java.util.Arrays.asList(
+            "", "b", "c", "ch", "d", "g", "gh", "gi", "h", "k", "kh", "l", "m", "n", "ng", "ngh", "nh", "p", "ph", "qu", "r", "s", "t", "th", "tr", "v", "x"));
+    private static final Set<String> FIN = new HashSet<>(java.util.Arrays.asList("", "c", "ch", "m", "n", "ng", "nh", "p", "t"));
+    private static final Set<String> VOW = new HashSet<>(java.util.Arrays.asList((
+            "a e i o u y ai ao au ay eo eu ia ie iu oa oe oi oo ua ue ui uo uu uy ye "
+            + "ieu yeu oai oao oay oeo uay uoi uya uye uyu uou").split(" ")));
+
+    public static boolean validShape(String w) {
+        String f = SearchText.fold(w);
+        if (f.isEmpty()) return false;
+        int v = 0;
+        while (v < f.length() && "aeiouy".indexOf(f.charAt(v)) < 0) v++;
+        int e = v;
+        while (e < f.length() && "aeiouy".indexOf(f.charAt(e)) >= 0) e++;
+        if (v == e) return false;
+        String ini = f.substring(0, v), vow = f.substring(v, e), fin = f.substring(e);
+        if (!INI.contains(ini) || !FIN.contains(fin)) {
+            if (!(ini.equals("g") || ini.equals("q")) || !FIN.contains(fin)) return false;
+        }
+        if (VOW.contains(vow)) return true;
+        return (ini.equals("g") && vow.startsWith("i") && VOW.contains(vow.substring(1)))
+                || (ini.equals("q") && vow.startsWith("u") && VOW.contains(vow.substring(1)));
+    }
+
+    private static boolean hasMark(String w) {
+        return !SearchText.fold(w).equals(w.toLowerCase(Locale.ROOT));
+    }
+
     public AutoFix(Collection<String> vi, Collection<String> en) {
         int rank = 0;
         for (String w : vi) {
             String l = w.toLowerCase(Locale.ROOT);
             known.add(l);
-            if (rank++ < CANDIDATES) byLen.computeIfAbsent(l.length(), k -> new ArrayList<>()).add(l);
+            if (rank++ < CANDIDATES && l.length() >= 3 && validShape(l)) byLen.computeIfAbsent(l.length(), k -> new ArrayList<>()).add(l);
         }
         for (String w : en) known.add(w.toLowerCase(Locale.ROOT));
     }
@@ -66,10 +94,11 @@ public final class AutoFix {
             if (i + 1 < n && t.charAt(i) == w.charAt(i + 1) && t.charAt(i + 1) == w.charAt(i)
                 && t.substring(i + 2).equals(w.substring(i + 2))) return true;
             if (!t.substring(i + 1).equals(w.substring(i + 1))) return false;
+            if (i == n - 1) return false;
             char a = t.charAt(i), b = w.charAt(i);
             return base(a) != base(b) && marks(a).equals(marks(b)) && neighbors(base(a), base(b));
         }
-        if (n == m + 1) return dropOne(t, w);
+        if (n == m + 1) return dropOne(t, w) && !extraAtEnd(t, w);
         if (m == n + 1) return dropOne(w, t);
         return false;
     }
@@ -77,7 +106,14 @@ public final class AutoFix {
     private static boolean dropOne(String longer, String shorter) {
         int i = 0;
         while (i < shorter.length() && longer.charAt(i) == shorter.charAt(i)) i++;
+        if (!marks(longer.charAt(i)).isEmpty() || longer.charAt(i) == 'đ') return false;
         return longer.substring(i + 1).equals(shorter.substring(i));
+    }
+
+    private static boolean extraAtEnd(String typo, String w) {
+        int n = typo.length();
+        if (n != w.length() + 1 || !typo.startsWith(w)) return false;
+        return true;
     }
 
     public String fix(String word) {
@@ -87,6 +123,7 @@ public final class AutoFix {
         boolean cap = Character.isUpperCase(word.charAt(0));
         if (!word.substring(1).equals(low.substring(1))) return null;
         if (known.contains(low)) return null;
+        if (!hasMark(low) || validShape(low)) return null;
         String found = null;
         for (int len = low.length() - 1; len <= low.length() + 1; len++) {
             List<String> l = byLen.get(len);
