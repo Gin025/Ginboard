@@ -661,6 +661,30 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private var emojiSugg: String? = null
+    private var lastFix: Pair<String, String>? = null
+
+    private fun autoFixFor(): String? {
+        if (!vi || raw.isEmpty() || !P.b(this, "autoFix", false) || privateField()) return null
+        if (udict?.knows(composing) == true) return null
+        return Dict.fixer?.fix(composing)
+    }
+
+    private fun undoFix(f: Pair<String, String>): Boolean {
+        val ic = currentInputConnection ?: return false
+        val want = f.first + " "
+        val before = ic.getTextBeforeCursor(want.length, 0)?.toString() ?: return false
+        if (before != want) return false
+        ic.deleteSurroundingText(want.length, 0)
+        track(-want.length)
+        ic.commitText(f.second, 1)
+        track(f.second.length)
+        dict().let { if (canLearn()) it.learn(null, f.second) }
+        Dict.fixer?.addKnown(f.second)
+        lastWord = null
+        bar?.showSuggestions(emptyList())
+        updateAutoCap()
+        return true
+    }
     private var scSrc: String? = null
     private var scMap: Map<String, String> = emptyMap()
 
@@ -738,6 +762,7 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     override fun onChar(k: Key, text: String) {
+        lastFix = null
         if (emojiQuery != null) {
             searchType(text)
             if (page == Layouts.LETTERS && shift == 1) {
@@ -772,6 +797,9 @@ class GinIME : InputMethodService(), KbListener {
             Key.ENTER -> return endEmojiSearch(true)
         }
         val ic = currentInputConnection
+        val undo = lastFix
+        lastFix = null
+        if (k.code == Key.DEL && undo != null && raw.isEmpty() && P.b(this, "autoFixUndo", true) && undoFix(undo)) return
         if (k.code != Key.SPACE && k.code != Key.SHIFT && raw.isEmpty()) bar?.showSuggestions(emptyList())
         if (k.code == Key.DEL && raw.isEmpty()) lastWord = null
         when (k.code) {
@@ -788,7 +816,12 @@ class GinIME : InputMethodService(), KbListener {
             }
             Key.DEL -> sendDel()
             Key.SPACE -> {
-                shortcutFor(true)?.let { replaceWord(it) }
+                val sc = shortcutFor(true)
+                var fixed: Pair<String, String>? = null
+                if (sc != null) replaceWord(sc) else autoFixFor()?.let {
+                    fixed = it to composing
+                    replaceWord(it)
+                }
                 commitComposing()
                 val now = SystemClock.uptimeMillis()
                 val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""
@@ -805,6 +838,7 @@ class GinIME : InputMethodService(), KbListener {
                     ic?.commitText(" ", 1)
                     track(1)
                     lastSpaceTime = now
+                    lastFix = fixed
                     showNext()
                 }
                 updateAutoCap()

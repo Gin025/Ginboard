@@ -60,6 +60,10 @@ public final class UserDict {
         return true;
     }
 
+    public boolean knows(String w) {
+        return w != null && count.containsKey(key(w));
+    }
+
     public int size() {
         return count.size() + pair.size();
     }

@@ -29,6 +29,7 @@ status|2. Chọn Ginboard|
 status|3. Micro (tùy chọn)|
 toggle|Bàn phím tương phản cao|contrast
 toggle|Bóng đổ dưới phím|shadow
+toggle|Bấm xóa để hoàn tác sửa|autoFixUndo
 toggle|Che mục nhạy cảm|clipMask
 toggle|Gõ tắt|shortcut
 toggle|Gạch chân chữ đang gõ|underline
@@ -50,6 +51,7 @@ toggle|Telex nâng cao|telexPlus
 toggle|Thanh công cụ bàn phím|toolbar
 toggle|Trả lại phím gốc khi gõ sai từ|strict
 toggle|Tìm emoji|emojiSearch
+toggle|Tự sửa lỗi gõ|autoFix
 toggle|Tự viết hoa đầu câu|autoCap
 toggle|Vuốt phím xóa để xóa cả từ|delSwipe
 toggle|Âm thanh khi gõ|sound

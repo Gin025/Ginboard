@@ -446,6 +446,12 @@ class SettingsActivity : AppCompatActivity() {
                 Item(tr("Tìm emoji", "Emoji search")) { p ->
                     toggle(p, tr("Tìm emoji", "Emoji search"), tr("Thêm nút kính lúp ở bảng emoji để tìm bằng chữ, vd: cuoi, tim", "Adds a search button to the emoji panel"), "emojiSearch", false)
                 },
+                Item(tr("Tự sửa lỗi gõ", "Auto-correct")) { p ->
+                    toggle(p, tr("Tự sửa lỗi gõ", "Auto-correct"), tr("Khi bấm cách, sửa từ gõ nhầm phím nếu chỉ có một từ đúng gần nó, vd: khôbg → không", "On space, fix a mistyped word when one close word fits"), "autoFix", false)
+                },
+                Item(tr("Bấm xóa để hoàn tác sửa", "Backspace undoes auto-correct")) { p ->
+                    toggle(p, tr("Bấm xóa để hoàn tác sửa", "Backspace undoes auto-correct"), tr("Bấm ⌫ ngay sau khi bị sửa để lấy lại chữ bạn gõ", "Press ⌫ right after a fix to get your word back"), "autoFixUndo", true)
+                },
                 Item(tr("Học từ của bạn", "Learn your words")) { p ->
                     toggle(p, tr("Học từ của bạn", "Learn your words"), tr("Từ bạn hay gõ được đưa lên đầu gợi ý. Chỉ lưu trên máy, không học ở ô mật khẩu", "Words you type often are suggested first. Stored on this phone only"), "learnWords", false)
                 },

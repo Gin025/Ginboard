@@ -16,5 +16,6 @@ $J EmojiSearchTest
 $J KaomojiTest
 $J TelexPlusTest
 $J UserDictTest
+$J AutoFixTest
 bash test/audit-prefs.sh
 bash test/audit-settings.sh
