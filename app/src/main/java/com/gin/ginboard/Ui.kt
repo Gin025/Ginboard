@@ -338,7 +338,7 @@ object Toolbar {
         "theme" -> c.tr("Đổi sáng / tối", "Light / dark")
         "onehand" -> c.tr("Bàn phím một tay", "One-handed")
         "resize" -> c.tr("Kích cỡ bàn phím", "Keyboard size")
-        "style" -> c.tr("Đổi phong cách 1 / 2", "Switch style 1 / 2")
+        "style" -> c.tr("Đổi phong cách", "Switch style")
         "mic" -> c.tr("Nhập bằng giọng nói", "Voice input")
         else -> c.tr("Chọn bàn phím khác", "Switch keyboard app")
     }
@@ -368,7 +368,8 @@ fun Context.toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show(
 fun Context.makeSwitch(accent: Int): SwitchCompat {
     val s = SwitchCompat(this)
     val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-    s.thumbTintList = ColorStateList(states, intArrayOf(0xFFFFFFFF.toInt(), 0xFFBDBDBD.toInt()))
+    val on = if (Palette.of(this).dark) 0xFFFFFFFF.toInt() else accent
+    s.thumbTintList = ColorStateList(states, intArrayOf(on, 0xFFBDBDBD.toInt()))
     s.trackTintList = ColorStateList(states, intArrayOf(accent, 0xFF48484A.toInt()))
     return s
 }

@@ -513,7 +513,7 @@ class SettingsActivity : AppCompatActivity() {
                 )),
                 Part(tr("Thanh công cụ", "Toolbar"), listOf(
                     Item(tr("Thanh công cụ bàn phím", "Keyboard toolbar")) { p ->
-                        toggle(p, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Emoji, clipboard, sửa văn bản, cài đặt", "Emoji, clipboard, text editing, settings"), "toolbar", true)
+                        toggle(p, tr("Thanh công cụ bàn phím", "Keyboard toolbar"), tr("Các nút công cụ, cũng là chỗ hiện gợi ý từ", "Tool buttons, also where suggestions show up"), "toolbar", true)
                     },
                     Item(tr("Cỡ thanh công cụ", "Toolbar size"), { P.toolbar(this) }) { p ->
                         choice(p, tr("Cỡ thanh công cụ", "Toolbar size"),

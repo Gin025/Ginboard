@@ -65,8 +65,9 @@ class ToolsPanel(
                 if (vi) c.tr("Đang gõ: Tiếng Việt", "Typing: Vietnamese") else c.tr("Đang gõ: English", "Typing: English")
             } else Toolbar.name(c, a)
             val t = c.tv(label, 11f, th.text)
-            t.gravity = Gravity.CENTER
-            t.maxLines = 2
+            t.gravity = Gravity.CENTER_HORIZONTAL
+            t.setLines(2)
+            t.ellipsize = TextUtils.TruncateAt.END
             tile.addView(t, lp(MATCH, WRAP).apply { topMargin = c.dp(3) })
             tile.setOnClickListener { onAction(a) }
             tile.setOnLongClickListener { v ->

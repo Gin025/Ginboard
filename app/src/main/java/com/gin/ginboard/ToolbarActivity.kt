@@ -109,7 +109,7 @@ class ToolbarActivity : AppCompatActivity() {
         tab1.background = if (samsung) roundBg(accent, dpf(19)) else null
         tab2.background = if (!samsung) roundBg(accent, dpf(19)) else null
         val active = P.style(this) == "samsung"
-        val using = tr(" · đang dùng", " · in use")
+        val using = " ✓"
         tab1.text = tr("Phong cách 1", "Style 1") + if (active) using else ""
         tab2.text = tr("Phong cách 2", "Style 2") + if (!active) using else ""
         val on = current()
