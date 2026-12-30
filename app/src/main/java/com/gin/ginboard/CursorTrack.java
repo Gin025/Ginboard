@@ -6,20 +6,26 @@ public final class CursorTrack {
     private static final int MAX = 60;
     private static final long LIFE = 1000;
     private static final long CALM = 500;
-    private static final long SLOW = 50;
+    private static final long SOON = 150;
 
     private int pos = -1;
     private int span = 0;
     private boolean sure = false;
+    private boolean range = false;
     private long edited = 0;
     private long lag = 0;
     private final ArrayDeque<long[]> due = new ArrayDeque<>();
 
     public void start(int selStart, int selEnd) {
-        pos = selStart >= 0 && selStart == selEnd ? selStart : -1;
+        pos = Math.max(-1, Math.min(selStart, selEnd));
+        range = selStart != selEnd;
         span = 0;
         sure = pos >= 0;
         due.clear();
+    }
+
+    public void doubt() {
+        sure = false;
     }
 
     public void lost(long now) {
@@ -30,6 +36,7 @@ public final class CursorTrack {
     public void moved(int delta, int newSpan, long now) {
         edited = now;
         if (pos < 0 || (delta == 0 && newSpan == span)) return;
+        range = false;
         pos = Math.max(0, pos + delta);
         span = newSpan;
         due.addLast(new long[]{pos, span, now});
@@ -38,23 +45,32 @@ public final class CursorTrack {
 
     public boolean own(int selStart, int selEnd, int gotSpan, long now) {
         while (!due.isEmpty() && now - due.peekFirst()[2] > LIFE) due.removeFirst();
-        if (selStart == selEnd) {
+        int at = Math.min(selStart, selEnd);
+        boolean wide = selStart != selEnd;
+        if (at >= 0 && (!wide || gotSpan == 0 && span == 0)) {
             for (long[] d : due) {
-                if (d[0] != selStart || d[1] != gotSpan) continue;
+                if (d[0] != at || d[1] != gotSpan) continue;
                 lag = (lag * 3 + now - d[2]) / 4;
                 while (due.removeFirst() != d) ;
+                if (due.isEmpty()) range = wide;
                 return true;
             }
-            if (selStart == pos && gotSpan == span) return true;
+            if (at == pos && gotSpan == span) {
+                range = wide;
+                return true;
+            }
         }
         start(selStart, selEnd);
         if (now - edited <= CALM) sure = false;
         return false;
     }
 
+    public boolean waiting() {
+        return !due.isEmpty();
+    }
+
     public boolean overdue(long now) {
-        if (due.isEmpty()) return false;
-        return lag <= SLOW || now - due.peekFirst()[2] > lag * 3;
+        return !due.isEmpty() && now - due.peekFirst()[2] > Math.max(SOON, lag * 3);
     }
 
     public int pos() {
@@ -62,6 +78,14 @@ public final class CursorTrack {
     }
 
     public boolean sure() {
-        return sure;
+        return sure && !range;
+    }
+
+    public boolean ranged() {
+        return range;
+    }
+
+    public void collapse() {
+        range = false;
     }
 }

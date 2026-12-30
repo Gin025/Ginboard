@@ -264,6 +264,8 @@ class TypingTest {
         one("upper", "tieengs vieetj", "TIẾNG VIỆT", 80)
         one("max", "nghieengx<<<<", "ngh", 90, false)
         one("max", "tieengs vieetj", "tiếng vi", 90, false)
+        one("fill", "vieetj", "việt nam", 90)
+        one("fill", "vieetj<", "việt", 90, false)
     }
 
     @Test

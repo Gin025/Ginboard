@@ -92,6 +92,29 @@ class FieldsActivity : Activity() {
         return this
     }
 
+    private fun fills(e: EditText): EditText {
+        val all = listOf("vietnamnet.vn", "việt nam")
+        var busy = false
+        var before = 0
+        e.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence, a: Int, b: Int, c: Int) {
+                if (!busy) before = s.length
+            }
+
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
+            override fun afterTextChanged(s: Editable) {
+                val now = s.toString()
+                if (busy || now.length <= before) return
+                val rest = all.firstOrNull { it.length > now.length && it.startsWith(now, true) } ?: return
+                busy = true
+                s.append(rest.substring(now.length))
+                busy = false
+                e.setSelection(now.length, s.length)
+            }
+        })
+        return e
+    }
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         val kind = intent.getStringExtra("kind") ?: "text"
@@ -115,6 +138,7 @@ class FieldsActivity : Activity() {
             "slow" -> edit(t).after { Thread.sleep(45) }
             "upper" -> edit(t).also { it.filters = arrayOf(InputFilter.AllCaps()) }
             "max" -> edit(t).also { it.filters = arrayOf(InputFilter.LengthFilter(8)) }
+            "fill" -> fills(edit(t))
             "nosuggest" -> edit(t or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS)
             "extract" -> EditText(this).also { it.inputType = t }
             "null" -> KeyView(this)

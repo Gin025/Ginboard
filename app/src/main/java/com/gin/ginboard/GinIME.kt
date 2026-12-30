@@ -50,7 +50,9 @@ open class GinIME : InputMethodService(), KbListener {
     private var fieldType = 0
     private var rawField = false
 
-    internal fun track(delta: Int, span: Int = 0) = cursor.moved(delta, span, SystemClock.uptimeMillis())
+    internal open fun now() = SystemClock.uptimeMillis()
+
+    internal fun track(delta: Int, span: Int = 0) = cursor.moved(delta, span, now())
 
     private fun finishSpan() {
         if (direct) return
@@ -58,30 +60,38 @@ open class GinIME : InputMethodService(), KbListener {
         track(0)
     }
 
-    private fun lost() = cursor.lost(SystemClock.uptimeMillis())
+    private fun lost() = cursor.lost(now())
 
-    private fun realCursor(selStart: Int, selEnd: Int): Int {
+    private fun wordStart() = if (cursor.sure()) cursor.pos() - shown.length else -1
+
+    private fun keepWord(selStart: Int, selEnd: Int, from: Int, busy: Boolean): Boolean {
+        val before = textBefore(1)
+        if (if (before.isEmpty()) from >= 0 else !before.endsWith(shown, true)) return false
         val t = currentInputConnection?.getExtractedText(ExtractedTextRequest(), 0)
-        if (t?.text == null) return if (selStart == selEnd) selStart else -1
-        return if (t.selectionStart == t.selectionEnd) t.startOffset + t.selectionStart else -1
-    }
-
-    private fun keepWord(selStart: Int, selEnd: Int): Boolean {
-        if (!stillShown()) return false
-        val end = realCursor(selStart, selEnd)
-        if (end < shown.length) return false
+        val a = if (t?.text == null) selStart else t.startOffset + t.selectionStart
+        val b = if (t?.text == null) selEnd else t.startOffset + t.selectionEnd
+        val end = minOf(a, b)
+        if (end < shown.length || (!direct && a != b)) return false
+        val moved = from >= 0 && end - shown.length != from
+        if (moved && (!busy || (before.length > shown.length && before[0].isLetter()))) return false
         if (!direct && currentInputConnection?.setComposingRegion(end - shown.length, end) != true) return false
-        cursor.start(end, end)
+        cursor.start(a, b)
         if (!direct) track(0, shown.length)
         return true
     }
 
-    private fun stillShown(): Boolean {
-        val t = currentInputConnection?.getTextBeforeCursor(shown.length, 0) ?: return false
-        return t.toString().equals(shown, true)
-    }
+    private fun textBefore(more: Int = 0) = currentInputConnection?.getTextBeforeCursor(shown.length + more, 0)?.toString() ?: ""
 
-    private fun inSync() = !direct || !cursor.overdue(SystemClock.uptimeMillis()) || stillShown()
+    private var readCost = 0L
+
+    private fun inSync(): Boolean {
+        if (!direct || !cursor.waiting()) return true
+        val t0 = now()
+        if (readCost > 40 && !cursor.overdue(t0)) return true
+        val t = textBefore()
+        readCost = (readCost + now() - t0) / 2
+        return t.isEmpty() || t.equals(shown, true)
+    }
 
     private fun dropWord() {
         raw.setLength(0)
@@ -275,13 +285,17 @@ open class GinIME : InputMethodService(), KbListener {
         fieldType = info.inputType
         direct = !P.underline(this)
         if (!same) {
+            readCost = 0L
             endEmojiSearch(false)
             lastWord = null
             lastFix = null
             if (learned == 0) udict = null
         }
+        val from = wordStart()
+        val busy = cursor.waiting()
         cursor.start(info.initialSelStart, info.initialSelEnd)
-        val keep = same && raw.isNotEmpty() && keepWord(info.initialSelStart, info.initialSelEnd)
+        if (same) cursor.doubt()
+        val keep = same && raw.isNotEmpty() && keepWord(info.initialSelStart, info.initialSelEnd, from, busy)
         if (!keep && (!same || raw.isNotEmpty())) dropWord()
         if (!::th.isInitialized || P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
@@ -351,8 +365,10 @@ open class GinIME : InputMethodService(), KbListener {
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         val span = if (candidatesStart < 0) 0 else candidatesEnd - candidatesStart
-        val mine = cursor.own(newSelStart, newSelEnd, if (direct) 0 else span, SystemClock.uptimeMillis())
-        if (raw.isNotEmpty() && !mine && !keepWord(newSelStart, newSelEnd)) {
+        val from = wordStart()
+        val busy = cursor.waiting()
+        val mine = cursor.own(newSelStart, newSelEnd, if (direct) 0 else span, now())
+        if (raw.isNotEmpty() && !mine && !keepWord(newSelStart, newSelEnd, from, busy)) {
             finishSpan()
             dropWord()
         }
@@ -854,7 +870,7 @@ open class GinIME : InputMethodService(), KbListener {
         if (k.code == Key.DEL && raw.isEmpty()) lastWord = null
         when (k.code) {
             Key.SHIFT -> {
-                val now = SystemClock.uptimeMillis()
+                val now = now()
                 shift = when {
                     shift == 2 -> 0
                     now - lastShiftTap < 320 -> 2
@@ -876,7 +892,7 @@ open class GinIME : InputMethodService(), KbListener {
                     learnWord(it)
                 }
                 commitComposing()
-                val now = SystemClock.uptimeMillis()
+                val now = now()
                 val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""
                 if (P.dblSpace(this) && !quietField && now - lastSpaceTime < 700 && before.length == 2 &&
                     before[1] == ' ' && before[0].isLetterOrDigit()
@@ -899,14 +915,15 @@ open class GinIME : InputMethodService(), KbListener {
             Key.ENTER -> {
                 commitComposing()
                 lastWord = null
-                lost()
                 val info = currentInputEditorInfo
                 val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
                 val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
                 if (!noEnter && action != EditorInfo.IME_ACTION_NONE && action != EditorInfo.IME_ACTION_UNSPECIFIED) {
+                    lost()
                     ic?.performEditorAction(action)
                 } else {
                     sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+                    track(1)
                 }
                 updateAutoCap()
             }
@@ -930,6 +947,12 @@ open class GinIME : InputMethodService(), KbListener {
 
     private fun sendDel() {
         if (currentInputConnection == null) return
+        if (cursor.ranged()) {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+            cursor.collapse()
+            updateAutoCap()
+            return
+        }
         if (raw.isNotEmpty() && !inSync()) dropWord()
         if (raw.isNotEmpty()) {
             val mode = if (vi) P.typeMode(this) else VietEngine.OFF
@@ -950,7 +973,8 @@ open class GinIME : InputMethodService(), KbListener {
         }
         val before = currentInputConnection?.getTextBeforeCursor(1, 0)
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        if (before != null && before.all { it.code < 0x300 || it.code in 0x1E00..0x1EFF }) track(-before.length) else lost()
+        if (before == null) track(-1)
+        else if (before.all { it.code < 0x300 || it.code in 0x1E00..0x1EFF }) track(-before.length) else lost()
         updateAutoCap()
     }
 

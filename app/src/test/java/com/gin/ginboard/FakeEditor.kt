@@ -55,12 +55,14 @@ class TestIme(vararg settings: Pair<String, Any>) : GinIME() {
     private val prefs = HashMap<String, FakePrefs>()
     private val res = FakeResources()
     lateinit var editor: FakeEditor
+    var clock = 10_000L
 
     init {
         prefs["ginboard"] = FakePrefs(hashMapOf("clipOn" to false, *settings))
         P.invalidate()
     }
 
+    override fun now() = clock
     override fun getSharedPreferences(n: String, m: Int) = prefs.getOrPut(n) { FakePrefs() }
     override fun getResources(): Resources = res
     override fun getApplicationContext(): Context = this
@@ -79,6 +81,7 @@ class TestIme(vararg settings: Pair<String, Any>) : GinIME() {
     }
 
     fun press(c: Char) {
+        clock += 90
         val t = c.toString()
         when (c) {
             '<' -> onSpecial(Key("", Key.DEL))
@@ -92,12 +95,17 @@ class TestIme(vararg settings: Pair<String, Any>) : GinIME() {
     }
 }
 
+enum class App { NORMAL, UPPER_CASE, SETS_TEXT_AGAIN, NEVER_REPORTS, CANNOT_READ, READS_EMPTY }
+
 class FakeEditor(
     private val ime: TestIme,
     private val type: Int = InputType.TYPE_CLASS_TEXT,
     private val restarts: Boolean = false,
     private val merge: Random? = null,
-    private val limit: Int = Int.MAX_VALUE
+    private val limit: Int = Int.MAX_VALUE,
+    private val fills: List<String> = emptyList(),
+    private val lateFill: Boolean = false,
+    private val app: App = App.NORMAL
 ) {
     val text = StringBuilder()
     private var a = 0
@@ -123,7 +131,21 @@ class FakeEditor(
             val old = last
             last = now
             if (merge != null && wire.isNotEmpty() && merge.nextInt(3) == 0) wire.removeLast()
+            if (app == App.NEVER_REPORTS || app == App.READS_EMPTY) return
             wire.addLast { ime.onUpdateSelection(old[0], old[1], now[0], now[1], now[2], now[3]) }
+        }
+        if (app == App.SETS_TEXT_AGAIN && text.toString() != before) {
+            before = text.toString()
+            ca = -1
+            cb = -1
+            last = intArrayOf(a, b, -1, -1)
+            val i = info().also {
+                it.initialSelStart = 0
+                it.initialSelEnd = 0
+            }
+            val at = a
+            wire.addLast { ime.onStartInputView(i, true) }
+            wire.addLast { ime.onUpdateSelection(0, 0, at, at, -1, -1) }
         }
         if (restarts && text.toString() != before) {
             before = text.toString()
@@ -151,23 +173,49 @@ class FakeEditor(
     fun waiting() = wire.size
 
     private fun replace(s: Int, e: Int, t: CharSequence) {
-        val room = t.take(maxOf(0, limit - (text.length - (e - s))))
-        text.replace(s, e, room.toString())
+        val room = t.take(maxOf(0, limit - (text.length - (e - s)))).toString().let { if (app == App.UPPER_CASE) it.uppercase() else it }
+        text.replace(s, e, room)
         a = s + room.length
         b = a
     }
 
+    private fun fill() {
+        val now = text.toString()
+        val rest = fills.firstOrNull { it.length > now.length && it.startsWith(now, true) }?.substring(now.length)
+        if (rest == null || a != b || a != now.length || now.isEmpty()) return
+        fun show() {
+            if (text.toString() != now) return
+            text.append(rest)
+            b = text.length
+            changed()
+        }
+        if (lateFill) wire.addLast { show() } else show()
+    }
+
+    fun typed() = text.substring(0, minOf(a, b))
+
     fun tap(s: Int, e: Int = s) {
+        ime.clock += 900
         a = s
         b = e
-        ca = -1
-        cb = -1
+        changed()
+    }
+
+    fun paste(t: String) {
+        ime.clock += 900
+        if (minOf(a, b) < cb) {
+            ca = -1
+            cb = -1
+        }
+        replace(minOf(a, b), maxOf(a, b), t)
         changed()
     }
 
     fun set(t: String) {
         text.setLength(0)
         text.append(t)
+        ca = -1
+        cb = -1
         tap(t.length)
     }
 
@@ -182,9 +230,14 @@ class FakeEditor(
     }
 
     val ic: InputConnection = object : BaseInputConnection(View(null), false) {
-        override fun getTextBeforeCursor(n: Int, f: Int): CharSequence = text.substring(maxOf(0, a - n), a)
-        override fun getTextAfterCursor(n: Int, f: Int): CharSequence = text.substring(b, minOf(text.length, b + n))
-        override fun getExtractedText(r: ExtractedTextRequest, f: Int) = ExtractedText().also {
+        private fun read(s: Int, e: Int): CharSequence? = when (app) {
+            App.CANNOT_READ -> null
+            App.READS_EMPTY -> ""
+            else -> text.substring(maxOf(0, s), minOf(text.length, e))
+        }
+        override fun getTextBeforeCursor(n: Int, f: Int) = read(a - n, a)
+        override fun getTextAfterCursor(n: Int, f: Int) = read(b, b + n)
+        override fun getExtractedText(r: ExtractedTextRequest, f: Int) = if (app == App.CANNOT_READ || app == App.READS_EMPTY) null else ExtractedText().also {
             it.text = text.toString()
             it.selectionStart = a
             it.selectionEnd = b
@@ -213,6 +266,7 @@ class FakeEditor(
             if (ca >= 0) replace(ca, cb, t) else replace(a, b, t)
             ca = -1
             cb = -1
+            fill()
             changed()
             return true
         }

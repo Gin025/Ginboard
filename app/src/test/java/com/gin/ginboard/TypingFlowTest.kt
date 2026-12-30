@@ -170,6 +170,55 @@ class TypingFlowTest {
     }
 
     @Test
+    fun oddApps() {
+        val wrong = ArrayList<String>()
+        for (app in App.values()) for ((name, underline) in modes) for (lag in listOf(0, 5)) {
+            if (app == App.SETS_TEXT_AGAIN && underline && lag > 0) continue
+            var bad = 0
+            var first = ""
+            for (seed in 0L until 200) {
+                val (keys, want) = sentence(Random(seed))
+                val r = Random(seed)
+                val ime = TestIme("underline" to underline, "dblSpace" to false)
+                val e = FakeEditor(ime, app = app)
+                ime.focus(e)
+                for (c in keys) {
+                    ime.press(c)
+                    while (e.waiting() > r.nextInt(lag + 1)) e.deliver(1)
+                }
+                e.flush()
+                if (!e.text.toString().equals(want, app == App.UPPER_CASE)) {
+                    if (bad++ == 0) first = "$keys -> ${e.text}"
+                }
+            }
+            if (bad > 0) wrong.add("$app $name tre $lag: sai $bad/200, vd $first")
+        }
+        assertEquals("", wrong.joinToString("\n"))
+    }
+
+    @Test
+    fun fieldThatFillsInTheRest() {
+        val fills = listOf("vietnamnet.vn", "việt nam", "tiếng việt", "lazada.vn", "dân trí")
+        val cases = listOf(
+            "vieetj" to "việt", "vieetj nam" to "việt nam", "tieengs" to "tiếng", "lazada" to "lazada", "daan tris" to "dân trí",
+            "vieetj<" to "việt", "vieetj<<" to "việ", "vie<etj" to "việt", "xin chaof" to "xin chào"
+        )
+        for ((keys, want) in cases) for (late in listOf(false, true)) for (lag in listOf(0, 4)) for (seed in 0L until 20) {
+            val r = Random(seed)
+            val ime = TestIme("dblSpace" to false)
+            val e = FakeEditor(ime, fills = fills, lateFill = late)
+            ime.focus(e)
+            for (c in keys) {
+                if (c == '<') e.flush()
+                ime.press(c)
+                while (e.waiting() > r.nextInt(lag + 1)) e.deliver(1)
+            }
+            e.flush()
+            assertEquals("$keys tre=$late $lag", want, e.typed())
+        }
+    }
+
+    @Test
     fun movingTheCursorStartsANewWord() {
         for ((name, underline) in modes) {
             val ime = TestIme("underline" to underline)
@@ -187,6 +236,31 @@ class TypingFlowTest {
             "ddi".forEach { ime.press(it) }
             e.flush()
             assertEquals(name, "điếng", e.text.toString())
+        }
+    }
+
+    @Test
+    fun sameLettersElsewhereAreNotTheWordBeingTyped() {
+        for ((name, underline) in modes) {
+            val ime = TestIme("underline" to underline)
+            val e = FakeEditor(ime)
+            ime.focus(e)
+            fun type(s: String) = s.forEach {
+                ime.press(it)
+                e.flush()
+            }
+            type("o")
+            e.set("xin chao")
+            e.flush()
+            type("f")
+            assertEquals("$name app dien chu khac", "xin chaof", e.text.toString())
+            e.set("ab")
+            e.flush()
+            type(" b")
+            e.tap(2)
+            e.flush()
+            type("as")
+            assertEquals("$name cham sau chu giong", "abá b", e.text.toString())
         }
     }
 

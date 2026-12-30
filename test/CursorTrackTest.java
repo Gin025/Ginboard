@@ -66,7 +66,8 @@ public class CursorTrackTest {
         t.start(0, 0);
         is("nothing to wait for", false, t.overdue(0));
         t.moved(1, 0, 0);
-        is("quick app: ask at once", true, t.overdue(1));
+        is("just typed", false, t.overdue(100));
+        is("no report for long", true, t.overdue(200));
         for (int i = 1; i < 30; i++) {
             t.own(i, i, 0, i * 200);
             t.moved(1, 0, i * 200);
@@ -74,16 +75,33 @@ public class CursorTrackTest {
         is("slow app: its report is just late", false, t.overdue(29 * 200 + 300));
         is("slow app: too late now", true, t.overdue(29 * 200 + 900));
 
-        t.start(4, 7);
-        is("selection has no position", -1, t.pos());
+        t.start(-1, -1);
+        is("no cursor", -1, t.pos());
         add(t, 1);
         is("first report", false, own(t, 5));
         is("now known", 5, t.pos());
 
+        t.start(7, 4);
+        is("a selection counts from its start", 4, t.pos());
+        is("selected", true, t.ranged());
+        is("not a plain cursor", false, t.sure());
+        add(t, 1);
+        is("typed over it", false, t.ranged());
+        is("typed over it, report", true, own(t, 5));
+
         t.start(3, 3);
         add(t, 1);
-        is("selection is not ours", false, t.own(4, 6, 0, 0));
-        is("unknown again", -1, t.pos());
+        add(t, 1);
+        is("app fills in the rest after the first letter", true, t.own(4, 9, 0, 0));
+        is("the second letter is already over it", false, t.ranged());
+        is("fills in the rest again", true, t.own(5, 9, 0, 0));
+        is("now the rest is selected", true, t.ranged());
+        t.collapse();
+        is("rest deleted", true, own(t, 5));
+        is("user selects other text", false, t.own(1, 3, 0, 0));
+        t.start(0, 0);
+        t.moved(1, 1, 0);
+        is("underlined word and a selection", false, t.own(1, 4, 1, 0));
 
         t.start(0, 0);
         for (int i = 0; i < 200; i++) add(t, 1);
