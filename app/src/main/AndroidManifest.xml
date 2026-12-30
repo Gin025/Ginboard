@@ -33,10 +33,12 @@
 
         <activity
             android:name=".ToolbarActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard"
             android:exported="false" />
 
         <activity
             android:name=".ShortcutActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard"
             android:exported="false" />
 
         <service
