@@ -150,6 +150,26 @@ class TypingFlowTest {
     }
 
     @Test
+    fun fullFieldKeepsWhatIsAlreadyThere() {
+        val cases = listOf(
+            Triple("tieengs vieetj", 8, "tiếng vi"), Triple("tieengs", 5, "tiếng"), Triple("tieengs", 4, "tiên"),
+            Triple("xin chaof cacs banj", 12, "xin chào các"), Triple("dduwowngf", 3, "đươ"), Triple("vieetj<<t", 3, "vt")
+        )
+        for ((keys, limit, want) in cases) for (lag in listOf(0, 3)) for (seed in 0L until 20) {
+            val r = Random(seed)
+            val ime = TestIme("dblSpace" to false)
+            val e = FakeEditor(ime, limit = limit)
+            ime.focus(e)
+            for (c in keys) {
+                ime.press(c)
+                while (e.waiting() > r.nextInt(lag + 1)) e.deliver(1)
+            }
+            e.flush()
+            assertEquals("$keys $limit $lag", want, e.text.toString())
+        }
+    }
+
+    @Test
     fun movingTheCursorStartsANewWord() {
         for ((name, underline) in modes) {
             val ime = TestIme("underline" to underline)

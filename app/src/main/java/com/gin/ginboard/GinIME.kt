@@ -81,6 +81,8 @@ open class GinIME : InputMethodService(), KbListener {
         return t.toString().equals(shown, true)
     }
 
+    private fun inSync() = !direct || !cursor.waiting() || stillShown()
+
     private fun dropWord() {
         raw.setLength(0)
         composing = ""
@@ -680,8 +682,17 @@ open class GinIME : InputMethodService(), KbListener {
         refreshLabels()
     }
 
+    private fun convert() =
+        if (vi) VietEngine.processPlus(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this), P.b(this, "telexPlus", false)) else raw.toString()
+
     private fun updateComposing() {
-        composing = if (vi) VietEngine.processPlus(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this), P.b(this, "telexPlus", false)) else raw.toString()
+        composing = convert()
+        if (!composing.startsWith(shown) && !inSync()) {
+            val last = raw.last()
+            dropWord()
+            raw.append(last)
+            composing = convert()
+        }
         showWord(composing)
         val dictS = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
         val mine = if (P.b(this, "learnWords", false) && !quietField) dict().prefix(composing, 2) else emptyList()
@@ -754,6 +765,7 @@ open class GinIME : InputMethodService(), KbListener {
     }
 
     private fun putWord(w: String) {
+        if (!inSync()) dropWord()
         showWord(w)
         finishSpan()
         dropWord()
@@ -918,6 +930,7 @@ open class GinIME : InputMethodService(), KbListener {
 
     private fun sendDel() {
         if (currentInputConnection == null) return
+        if (raw.isNotEmpty() && !inSync()) dropWord()
         if (raw.isNotEmpty()) {
             val mode = if (vi) P.typeMode(this) else VietEngine.OFF
             val d = VietEngine.deleteStep(raw.toString(), composing, mode, P.modern(this), P.strict(this), P.b(this, "telexPlus", false))

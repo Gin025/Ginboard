@@ -96,7 +96,8 @@ class FakeEditor(
     private val ime: TestIme,
     private val type: Int = InputType.TYPE_CLASS_TEXT,
     private val restarts: Boolean = false,
-    private val merge: Random? = null
+    private val merge: Random? = null,
+    private val limit: Int = Int.MAX_VALUE
 ) {
     val text = StringBuilder()
     private var a = 0
@@ -150,8 +151,9 @@ class FakeEditor(
     fun waiting() = wire.size
 
     private fun replace(s: Int, e: Int, t: CharSequence) {
-        text.replace(s, e, t.toString())
-        a = s + t.length
+        val room = t.take(maxOf(0, limit - (text.length - (e - s))))
+        text.replace(s, e, room.toString())
+        a = s + room.length
         b = a
     }
 

@@ -49,6 +49,10 @@ public final class CursorTrack {
         return false;
     }
 
+    public boolean waiting() {
+        return !due.isEmpty();
+    }
+
     public int pos() {
         return pos;
     }
