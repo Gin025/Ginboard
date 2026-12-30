@@ -48,6 +48,7 @@ class Smartbar(
         fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
             val v = IconView(c, type, iconCol, P.barIcon(c))
             v.tag = act
+            v.contentDescription = Toolbar.name(c, act)
             barIcons.add(v)
             v.setOnClickListener { onAction(act) }
             v.setOnLongClickListener {

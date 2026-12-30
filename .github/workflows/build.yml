@@ -34,7 +34,7 @@ jobs:
         if: github.ref != 'refs/heads/main'
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle testDebugUnitTest assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
       - name: Build release
         if: github.ref == 'refs/heads/main'
@@ -49,7 +49,7 @@ jobs:
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/ginboard.jks"
           export GINBOARD_KEYSTORE="$RUNNER_TEMP/ginboard.jks"
-          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle testReleaseUnitTest assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
           rm -f "$RUNNER_TEMP/ginboard.jks"
 
       - name: Report errors

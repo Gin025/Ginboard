@@ -4,39 +4,56 @@ import java.util.ArrayDeque;
 
 public final class CursorTrack {
     private static final int MAX = 60;
+    private static final long LIFE = 1000;
+    private static final long CALM = 500;
 
     private int pos = -1;
-    private final ArrayDeque<Integer> due = new ArrayDeque<>();
+    private int span = 0;
+    private boolean sure = false;
+    private long edited = 0;
+    private final ArrayDeque<long[]> due = new ArrayDeque<>();
 
     public void start(int selStart, int selEnd) {
         pos = selStart >= 0 && selStart == selEnd ? selStart : -1;
+        span = 0;
+        sure = pos >= 0;
         due.clear();
     }
 
-    public void moved(int delta) {
-        if (pos < 0 || delta == 0) return;
+    public void lost(long now) {
+        start(-1, -1);
+        edited = now;
+    }
+
+    public void moved(int delta, int newSpan, long now) {
+        edited = now;
+        if (pos < 0 || (delta == 0 && newSpan == span)) return;
         pos = Math.max(0, pos + delta);
-        due.addLast(pos);
+        span = newSpan;
+        due.addLast(new long[]{pos, span, now});
         while (due.size() > MAX) due.removeFirst();
     }
 
-    public boolean own(int selStart, int selEnd) {
+    public boolean own(int selStart, int selEnd, int gotSpan, long now) {
+        while (!due.isEmpty() && now - due.peekFirst()[2] > LIFE) due.removeFirst();
         if (selStart == selEnd) {
-            if (due.contains(selStart)) {
-                while (due.removeFirst() != selStart) ;
+            for (long[] d : due) {
+                if (d[0] != selStart || d[1] != gotSpan) continue;
+                while (due.removeFirst() != d) ;
                 return true;
             }
-            if (selStart == pos) return true;
+            if (selStart == pos && gotSpan == span) return true;
         }
         start(selStart, selEnd);
+        if (now - edited <= CALM) sure = false;
         return false;
-    }
-
-    public boolean quiet() {
-        return due.isEmpty();
     }
 
     public int pos() {
         return pos;
+    }
+
+    public boolean sure() {
+        return sure;
     }
 }

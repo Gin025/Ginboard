@@ -60,7 +60,6 @@ object Layouts {
         "-" to "_ — –",
         "/" to "\\ |",
         "?" to "¿",
-        "!" to "¡",
         "$" to "₫ € £ ¥ ¢",
         "%" to "‰",
         "(" to "[ { <",
@@ -85,7 +84,7 @@ object Layouts {
         }.toMutableList()
     }
 
-    private fun bottom(firstLabel: String, firstCode: Int, comma: String, style: String, emojiKey: Boolean, third: Key?): List<Key> {
+    private fun bottom(firstLabel: String, firstCode: Int, comma: String, style: String, emojiKey: Boolean): List<Key> {
         if (style == "samsung") {
             val punct = if (comma != ",") comma else "!"
             return listOf(
@@ -100,7 +99,6 @@ object Layouts {
             Key(firstLabel, firstCode, 1.5f),
             Key(comma, Key.CHAR, 1f, null, altsFor(",", null))
         )
-        if (third != null) l.add(third)
         if (emojiKey) l.add(Key("", Key.EMOJI, 1f, icon = Icon.EMOJI))
         l.add(Key(" ", Key.SPACE, if (emojiKey) 4f else 5f))
         l.add(Key(".", Key.CHAR, 1f, null, altsFor(".", null)))
@@ -131,48 +129,21 @@ object Layouts {
                 r3.add(0, Key("", Key.SHIFT, 1.5f, icon = Icon.SHIFT))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
-                rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey, null))
+                rows.add(bottom(symLabel, Key.SYM, comma, style, emojiKey))
             }
-            SYM1 -> if (true) {
+            SYM1, SYM2 -> {
+                val first = page == SYM1
                 rows.add(row("1 2 3 4 5 6 7 8 9 0"))
-                rows.add(row("+ × ÷ = / _ < > [ ]"))
-                rows.add(row("! @ # đ % ^ & * ( )"))
-                val r3 = row("- ' \" : ; , ?")
-                r3.add(0, Key("=\\<", Key.SYM2, 1.5f))
+                rows.add(row(if (first) "+ × ÷ = / _ < > [ ]" else "` ~ \\ | { } $ ¢ £ ¥"))
+                rows.add(row(if (first) "! @ # đ % ^ & * ( )" else "° • ○ ● □ ■ ♤ ♡ ◇ ♧"))
+                val r3 = row(if (first) "- ' \" : ; , ?" else "☆ ▪ ¤ 《 》 ¡ ¿")
+                r3.add(0, if (first) Key("=\\<", Key.SYM2, 1.5f) else Key(symLabel, Key.SYM, 1.5f))
                 r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
                 rows.add(r3)
                 rows.add(listOf(
-                    Key("ABC", Key.ABC, 1.5f), k(","), Key("12\n34", Key.NUM, 1f),
-                    Key(" ", Key.SPACE, 4f), k("."), Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
+                    Key("ABC", Key.ABC, 1.5f), k(if (first) "," else "<"), Key("12\n34", Key.NUM, 1f),
+                    Key(" ", Key.SPACE, 4f), k(if (first) "." else ">"), Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
                 ))
-            } else {
-                rows.add(row("1 2 3 4 5 6 7 8 9 0"))
-                rows.add(row("@ # $ % & - + ( ) /"))
-                val r3 = row("* \" ' : ; ! ?")
-                r3.add(0, Key("=\\<", Key.SYM2, 1.5f))
-                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
-                rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC, ",", "floris", emojiKey, Key("1234", Key.NUM, 1f)))
-            }
-            SYM2 -> if (true) {
-                rows.add(row("` ~ \\ | { } $ ¢ £ ¥"))
-                rows.add(row("° • ○ ● □ ■ ♤ ♡ ◇ ♧"))
-                val r3 = row("☆ ▪ ¤ 《 》 ¡ ¿")
-                r3.add(0, Key(symLabel, Key.SYM, 1.5f))
-                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
-                rows.add(r3)
-                rows.add(listOf(
-                    Key("ABC", Key.ABC, 1.5f), k("<"), Key("12\n34", Key.NUM, 1f),
-                    Key(" ", Key.SPACE, 4f), k(">"), Key("", Key.ENTER, 1.5f, icon = Icon.ENTER)
-                ))
-            } else {
-                rows.add(row("~ ` | • √ π ÷ × ¶ ∆"))
-                rows.add(row("£ ¥ € ¢ ^ ° = { } \\"))
-                val r3 = row("_ © ® ™ ✓ [ ]")
-                r3.add(0, Key(symLabel, Key.SYM, 1.5f))
-                r3.add(Key("", Key.DEL, 1.5f, icon = Icon.DEL))
-                rows.add(r3)
-                rows.add(bottom("ABC", Key.ABC, ",", "floris", emojiKey, Key("1234", Key.NUM, 1f)))
             }
             else -> {
                 rows.add(listOf(k("+"), k("1"), k("2"), k("3"), k("%")))

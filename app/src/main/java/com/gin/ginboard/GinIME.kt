@@ -17,12 +17,13 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.ExtractedTextRequest
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.SeekBar
 
-class GinIME : InputMethodService(), KbListener {
+open class GinIME : InputMethodService(), KbListener {
     private lateinit var th: Theme
     internal var kb: KeyboardView? = null
     internal var bar: Smartbar? = null
@@ -49,7 +50,31 @@ class GinIME : InputMethodService(), KbListener {
     private var fieldType = 0
     private var rawField = false
 
-    internal fun track(delta: Int) = cursor.moved(delta)
+    internal fun track(delta: Int, span: Int = 0) = cursor.moved(delta, span, SystemClock.uptimeMillis())
+
+    private fun finishSpan() {
+        if (direct) return
+        currentInputConnection?.finishComposingText()
+        track(0)
+    }
+
+    private fun lost() = cursor.lost(SystemClock.uptimeMillis())
+
+    private fun realCursor(selStart: Int, selEnd: Int): Int {
+        val t = currentInputConnection?.getExtractedText(ExtractedTextRequest(), 0)
+        if (t?.text == null) return if (selStart == selEnd) selStart else -1
+        return if (t.selectionStart == t.selectionEnd) t.startOffset + t.selectionStart else -1
+    }
+
+    private fun keepWord(selStart: Int, selEnd: Int): Boolean {
+        if (!stillShown()) return false
+        val end = realCursor(selStart, selEnd)
+        if (end < shown.length) return false
+        if (!direct && currentInputConnection?.setComposingRegion(end - shown.length, end) != true) return false
+        cursor.start(end, end)
+        if (!direct) track(0, shown.length)
+        return true
+    }
 
     private fun stillShown(): Boolean {
         val t = currentInputConnection?.getTextBeforeCursor(shown.length, 0) ?: return false
@@ -247,7 +272,6 @@ class GinIME : InputMethodService(), KbListener {
         val same = restarting && info.inputType == fieldType
         fieldType = info.inputType
         direct = !P.underline(this)
-        val keep = same && raw.isNotEmpty() && stillShown()
         if (!same) {
             endEmojiSearch(false)
             lastWord = null
@@ -255,9 +279,8 @@ class GinIME : InputMethodService(), KbListener {
             if (learned == 0) udict = null
         }
         cursor.start(info.initialSelStart, info.initialSelEnd)
-        if (keep) {
-            if (!direct && cursor.pos() >= shown.length) currentInputConnection?.setComposingRegion(cursor.pos() - shown.length, cursor.pos())
-        } else if (!same || raw.isNotEmpty()) dropWord()
+        val keep = same && raw.isNotEmpty() && keepWord(info.initialSelStart, info.initialSelEnd)
+        if (!keep && (!same || raw.isNotEmpty())) dropWord()
         if (!::th.isInitialized || P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }
@@ -325,19 +348,11 @@ class GinIME : InputMethodService(), KbListener {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        val mine = cursor.own(newSelStart, newSelEnd)
-        if (raw.isNotEmpty()) {
-            val spanOk = candidatesStart >= 0 && newSelStart == candidatesEnd
-            val ok = newSelStart == newSelEnd && when {
-                direct -> mine || stillShown()
-                spanOk || (mine && !cursor.quiet()) -> true
-                mine && stillShown() -> currentInputConnection?.setComposingRegion(newSelStart - shown.length, newSelStart) == true
-                else -> false
-            }
-            if (!ok) {
-                if (!direct) currentInputConnection?.finishComposingText()
-                dropWord()
-            }
+        val span = if (candidatesStart < 0) 0 else candidatesEnd - candidatesStart
+        val mine = cursor.own(newSelStart, newSelEnd, if (direct) 0 else span, SystemClock.uptimeMillis())
+        if (raw.isNotEmpty() && !mine && !keepWord(newSelStart, newSelEnd)) {
+            finishSpan()
+            dropWord()
         }
         if (!mine) lastFix = null
         if (!mine && raw.isEmpty() && lastWord != null) {
@@ -505,10 +520,12 @@ class GinIME : InputMethodService(), KbListener {
             "hide" -> requestHideSelf(0)
             "undo" -> {
                 commitComposing()
+                lost()
                 sendCtrl(KeyEvent.KEYCODE_Z, false)
             }
             "redo" -> {
                 commitComposing()
+                lost()
                 sendCtrl(KeyEvent.KEYCODE_Z, true)
             }
             "picker" -> getSystemService(InputMethodManager::class.java)?.showInputMethodPicker()
@@ -552,6 +569,7 @@ class GinIME : InputMethodService(), KbListener {
     private fun doEdit(a: String) {
         val ic = currentInputConnection ?: return
         commitComposing()
+        lost()
         val sel = a.startsWith("sel_")
         when (a.removePrefix("sel_")) {
             "left" -> sendKey(KeyEvent.KEYCODE_DPAD_LEFT, sel)
@@ -737,7 +755,7 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun putWord(w: String) {
         showWord(w)
-        if (!direct) currentInputConnection?.finishComposingText()
+        finishSpan()
         dropWord()
     }
 
@@ -751,14 +769,14 @@ class GinIME : InputMethodService(), KbListener {
             if (t.length > p) ic.commitText(t.substring(p), 1)
             ic.endBatchEdit()
         } else ic.setComposingText(t, 1)
-        if (t != shown) track(t.length - shown.length)
+        track(t.length - shown.length, if (direct) 0 else t.length)
         shown = t
     }
 
     internal fun commitComposing() {
         if (raw.isEmpty()) return
         learnWord(composing)
-        if (!direct) currentInputConnection?.finishComposingText()
+        finishSpan()
         dropWord()
     }
 
@@ -869,6 +887,7 @@ class GinIME : InputMethodService(), KbListener {
             Key.ENTER -> {
                 commitComposing()
                 lastWord = null
+                lost()
                 val info = currentInputEditorInfo
                 val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
                 val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
@@ -916,8 +935,9 @@ class GinIME : InputMethodService(), KbListener {
             }
             return
         }
+        val before = currentInputConnection?.getTextBeforeCursor(1, 0)
         sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-        track(-1)
+        if (before != null && before.all { it.code < 0x300 || it.code in 0x1E00..0x1EFF }) track(-before.length) else lost()
         updateAutoCap()
     }
 
@@ -927,6 +947,7 @@ class GinIME : InputMethodService(), KbListener {
         commitComposing()
         val ic = currentInputConnection ?: return
         if (!ic.getSelectedText(0).isNullOrEmpty()) {
+            lost()
             ic.commitText("", 1)
             updateAutoCap()
             return
@@ -955,7 +976,7 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         val at = cursor.pos()
         val n = kotlin.math.abs(steps)
-        val near = if (at < 0) null else if (steps > 0) ic.getTextAfterCursor(n + 1, 0) else ic.getTextBeforeCursor(n + 1, 0)
+        val near = if (!cursor.sure()) null else if (steps > 0) ic.getTextAfterCursor(n + 1, 0) else ic.getTextBeforeCursor(n + 1, 0)
         if (near != null) {
             var d = minOf(n, near.length)
             if (d in 1 until near.length && Character.isLowSurrogate(near[if (steps > 0) d else near.length - d])) d++
@@ -965,7 +986,7 @@ class GinIME : InputMethodService(), KbListener {
             track(to - at)
             return
         }
-        val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
+        val et = ic.getExtractedText(ExtractedTextRequest(), 0)
         if (et?.text != null && et.selectionStart >= 0) {
             val len = et.text.length
             val cur = if (steps > 0) maxOf(et.selectionStart, et.selectionEnd) else minOf(et.selectionStart, et.selectionEnd)
@@ -973,8 +994,10 @@ class GinIME : InputMethodService(), KbListener {
             if (p in 1 until len && Character.isLowSurrogate(et.text[p])) p += if (steps > 0) 1 else -1
             val abs = et.startOffset + p
             ic.setSelection(abs, abs)
+            cursor.start(abs, abs)
             return
         }
+        lost()
         val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
         repeat(n) { sendDownUpKeyEvents(code) }
     }
