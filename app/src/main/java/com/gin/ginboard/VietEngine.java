@@ -187,7 +187,7 @@ public final class VietEngine {
     private static boolean repeats(St st, char c, boolean up, int k) {
         int t = "sfrxj".indexOf(c) + 1;
         if (t > 0) return st.tone == t && st.toneAt < k - 1;
-        if (c == 'd') return st.size() > 0 && st.get(0) == 'đ' && st.dAt < k - 1;
+        if (c == 'd') return hasVowel(st) && st.get(0) == 'đ' && st.dAt < k - 1;
         if (c == 'w') {
             if (st.hornAt < 0 || st.hornAt >= k - 1) return false;
             St o = st.copy();
@@ -219,6 +219,18 @@ public final class VietEngine {
             if (done && prev == c) st.sure = true;
         }
         return done;
+    }
+
+    private static boolean same(String s, int from) {
+        char c = Character.toLowerCase(s.charAt(from));
+        for (int i = from + 1; i < s.length(); i++) if (Character.toLowerCase(s.charAt(i)) != c) return false;
+        return true;
+    }
+
+    private static boolean drawn(St st, String raw, int k) {
+        String s = st.str();
+        return st.tone != 0 && raw.length() - k > (st.sure ? 1 : 2) && same(raw, k) && valid(s)
+                && base(s.charAt(s.length() - 1)) == Character.toLowerCase(raw.charAt(k));
     }
 
     private static void freeze(St st, String before, boolean modernTone) {
@@ -376,14 +388,14 @@ public final class VietEngine {
             st.set(0, 'đ');
             return true;
         }
-        if (f == 'đ') {
+        int n = st.size() - 1;
+        boolean vowel = false;
+        for (int i = 0; i < st.size(); i++) if ("aăâeêioôơuưy".indexOf(base(st.get(i))) >= 0) vowel = true;
+        if (f == 'đ' && (vowel || n == 0)) {
             st.set(0, 'd');
             st.undo(lit, up);
             return true;
         }
-        int n = st.size() - 1;
-        boolean vowel = false;
-        for (int i = 0; i < st.size(); i++) if ("aăâeêioôơuưy".indexOf(base(st.get(i))) >= 0) vowel = true;
         if (!vowel && n > 0) {
             if (st.get(n) == 'd') {
                 st.set(n, 'đ');
@@ -467,7 +479,7 @@ public final class VietEngine {
                 String before = st.str();
                 if (KEYS.indexOf(c) >= 0) {
                     if (repeats(st, c, up, k)) {
-                        if (strict || !ready) return raw;
+                        if (strict || !ready && !drawn(st, raw, k)) return raw;
                         freeze(st, before, modernTone);
                         st.add(c, up);
                         continue;
@@ -514,7 +526,7 @@ public final class VietEngine {
         if (st.literal) {
             if (st.tone == 0) return render(st, -1);
             String head = s.substring(0, st.litAt - 1);
-            return strict || st.size() > st.litAt || !valid(head) ? raw : render(st, tonePosIn(head, modernTone));
+            return strict || !same(s, st.litAt - 1) || !valid(head) ? raw : render(st, tonePosIn(head, modernTone));
         }
         int[] cl = cluster(s);
         if (cl == null) {

@@ -134,6 +134,20 @@ public class T {
         t("dand", T, false, "đan");
         t("dangd", T, false, "đang");
         t("dadd", T, false, "dad");
+        String[][] drawn = {{"quasaa", "quáa"}, {"quasaaa", "quáaa"}, {"quasaaaa", "quáaaa"}, {"QUASAAA", "QUÁAA"}, {"dajaaa", "dạaa"},
+                {"nefeee", "nèee"}, {"nheseee", "nhéee"}, {"mejeeee", "mẹeee"}, {"roofoo", "rồoo"}, {"roofooo", "rồooo"}, {"beeseee", "bếeee"},
+                {"trowifiii", "trờiiii"}, {"owiiii", "ơiiii"}, {"ddejpppp", "đẹpppp"}, {"khoongggg", "khôngggg"}, {"lanhjhh", "lạnhhh"},
+                {"nhaaaa", "nhaaa"}, {"ddiiii", "điiii"}, {"uwfmmm", "ừmmm"}, {"hahaaa", "hahaaa"}, {"huhuuu", "huhuuu"}};
+        for (String[] p : drawn) t(p[0], T, false, p[1]);
+        for (String w : "geese reese cheese roofo beese quasaan referee refereed".split(" ")) t(w, T, false, w);
+        String[][] short1 = {{"DDHDDN", "ĐHĐN"}, {"ddhddn", "đhđn"}, {"DDHBKDDN", "ĐHBKĐN"}, {"DDHSPKT", "ĐHSPKT"}, {"SDDT", "SĐT"},
+                {"HDDND", "HĐND"}, {"HDDQT", "HĐQT"}, {"TPDDN", "TPĐN"}, {"ddhd", "đhd"}, {"ddt", "đt"}, {"ddc", "đc"}, {"dcd", "đc"},
+                {"dadd", "dad"}, {"ddd", "dd"}, {"dddd", "ddd"}};
+        for (String[] p : short1) {
+            t(p[0], T, false, p[1]);
+            s(p[0], p[1]);
+        }
+        t("D9HD9N", V, false, "ĐHĐN");
         for (String w : ("class glass press dress cross stress free speed street screen school blood floor show brown draw start story "
                 + "sport smart staff matrix factor doctor basis crisis awkward downward arizona lorenzo quartz exceed esteem foresee monsoon").split(" ")) {
             t(w, T, false, w);
