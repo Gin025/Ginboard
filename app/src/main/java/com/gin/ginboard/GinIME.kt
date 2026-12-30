@@ -103,7 +103,7 @@ open class GinIME : InputMethodService(), KbListener {
     private var lastSpaceTime = 0L
     private val clipPrefs get() = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
     internal val lastClip: String
-        get() = ClipStore.newest(this)?.takeIf { it.time >= lastClipTime - 5000 }?.text ?: ""
+        get() = ClipStore.newest(this)?.takeIf { it.time == lastClipTime }?.text ?: ""
     internal var lastClipTime: Long
         get() = clipPrefs.getLong("lastClipTime", 0L)
         set(v) { clipPrefs.edit().putLong("lastClipTime", v).apply() }
@@ -157,8 +157,7 @@ open class GinIME : InputMethodService(), KbListener {
         root.addView(rb, lp(MATCH, dp(P.barH(this))))
         emojiQuery = null
         val esb = EmojiSearchBar(this, th, { e ->
-            currentInputConnection?.commitText(e, 1)
-            track(e.length)
+            insert(e)
             addRecentEmoji(this, e)
             searchBar?.update(emojiQuery?.toString() ?: "")
         }, { endEmojiSearch(true) })
@@ -424,7 +423,7 @@ open class GinIME : InputMethodService(), KbListener {
         val h = panelHeight()
         when (name) {
             "emoji" -> if (emoji == null) {
-                val v = EmojiPanel(this, th, { s -> currentInputConnection?.commitText(s, 1); track(s.length) }, { sendDel() }, { showPanel("kb") },
+                val v = EmojiPanel(this, th, { s -> insert(s) }, { sendDel() }, { showPanel("kb") },
                     if (P.b(this, "emojiSearch", false)) ({ startEmojiSearch() }) else null)
                 emoji = v
                 f.addView(v, FrameLayout.LayoutParams(MATCH, h))
@@ -432,10 +431,7 @@ open class GinIME : InputMethodService(), KbListener {
             "clip" -> {
                 if (clip == null) {
                     val v = ClipPanel(this, th, { s ->
-                        if (ClipStore.isImg(s)) pasteImage(s) else {
-                            currentInputConnection?.commitText(s, 1)
-                            track(s.length)
-                        }
+                        if (ClipStore.isImg(s)) pasteImage(s) else insert(s)
                         showPanel("kb")
                     }, { showPanel("kb") })
                     clip = v
@@ -799,6 +795,12 @@ open class GinIME : InputMethodService(), KbListener {
         } else ic.setComposingText(t, 1)
         track(t.length - shown.length, if (direct) 0 else t.length)
         shown = t
+    }
+
+    private fun insert(s: String) {
+        commitComposing()
+        currentInputConnection?.commitText(s, 1)
+        track(s.length)
     }
 
     internal fun commitComposing() {

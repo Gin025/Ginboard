@@ -68,7 +68,7 @@ internal fun GinIME.readClip() {
 }
 
 private fun GinIME.clipSaved() {
-    lastClipTime = System.currentTimeMillis()
+    lastClipTime = ClipStore.newest(this)?.time ?: 0L
     if (panel == "clip") clip?.refresh()
     updateClipChip()
 }
