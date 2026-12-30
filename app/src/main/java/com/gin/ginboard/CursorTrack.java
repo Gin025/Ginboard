@@ -6,11 +6,13 @@ public final class CursorTrack {
     private static final int MAX = 60;
     private static final long LIFE = 1000;
     private static final long CALM = 500;
+    private static final long SLOW = 50;
 
     private int pos = -1;
     private int span = 0;
     private boolean sure = false;
     private long edited = 0;
+    private long lag = 0;
     private final ArrayDeque<long[]> due = new ArrayDeque<>();
 
     public void start(int selStart, int selEnd) {
@@ -39,6 +41,7 @@ public final class CursorTrack {
         if (selStart == selEnd) {
             for (long[] d : due) {
                 if (d[0] != selStart || d[1] != gotSpan) continue;
+                lag = (lag * 3 + now - d[2]) / 4;
                 while (due.removeFirst() != d) ;
                 return true;
             }
@@ -49,8 +52,9 @@ public final class CursorTrack {
         return false;
     }
 
-    public boolean waiting() {
-        return !due.isEmpty();
+    public boolean overdue(long now) {
+        if (due.isEmpty()) return false;
+        return lag <= SLOW || now - due.peekFirst()[2] > lag * 3;
     }
 
     public int pos() {

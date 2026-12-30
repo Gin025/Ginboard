@@ -62,6 +62,18 @@ public class CursorTrackTest {
         is("last report", true, t.own(1, 1, 0, 400));
         is("tap long after a skipped report", false, t.own(2, 2, 0, 5000));
 
+        t = new CursorTrack();
+        t.start(0, 0);
+        is("nothing to wait for", false, t.overdue(0));
+        t.moved(1, 0, 0);
+        is("quick app: ask at once", true, t.overdue(1));
+        for (int i = 1; i < 30; i++) {
+            t.own(i, i, 0, i * 200);
+            t.moved(1, 0, i * 200);
+        }
+        is("slow app: its report is just late", false, t.overdue(29 * 200 + 300));
+        is("slow app: too late now", true, t.overdue(29 * 200 + 900));
+
         t.start(4, 7);
         is("selection has no position", -1, t.pos());
         add(t, 1);

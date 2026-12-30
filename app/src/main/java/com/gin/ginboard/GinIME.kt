@@ -81,7 +81,7 @@ open class GinIME : InputMethodService(), KbListener {
         return t.toString().equals(shown, true)
     }
 
-    private fun inSync() = !direct || !cursor.waiting() || stillShown()
+    private fun inSync() = !direct || !cursor.overdue(SystemClock.uptimeMillis()) || stillShown()
 
     private fun dropWord() {
         raw.setLength(0)
