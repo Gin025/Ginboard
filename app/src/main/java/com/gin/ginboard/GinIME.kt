@@ -1004,6 +1004,8 @@ open class GinIME : InputMethodService(), KbListener {
 
     override fun onDeleteRepeat() = if (emojiQuery != null) searchType(null) else sendDel()
 
+    private var lastSwipe = 0L
+
     override fun onCursor(steps: Int) {
         lastFix = null
         if (emojiQuery != null) return
@@ -1013,7 +1015,9 @@ open class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         val at = cursor.pos()
         val n = kotlin.math.abs(steps)
-        val near = if (!cursor.sure()) null else if (steps > 0) ic.getTextAfterCursor(n + 1, 0) else ic.getTextBeforeCursor(n + 1, 0)
+        val swiping = now() - lastSwipe < 500
+        lastSwipe = now()
+        val near = if (!swiping || !cursor.sure()) null else if (steps > 0) ic.getTextAfterCursor(n + 1, 0) else ic.getTextBeforeCursor(n + 1, 0)
         if (near != null) {
             var d = minOf(n, near.length)
             if (d in 1 until near.length && Character.isLowSurrogate(near[if (steps > 0) d else near.length - d])) d++

@@ -240,6 +240,29 @@ class TypingFlowTest {
     }
 
     @Test
+    fun spaceSwipeStartsFromTheRealCursor() {
+        for (app in listOf(App.NORMAL, App.NEVER_REPORTS)) {
+            val ime = TestIme()
+            val e = FakeEditor(ime, app = app)
+            ime.focus(e)
+            "abc def".forEach { ime.press(it) }
+            e.flush()
+            e.tap(2)
+            e.flush()
+            repeat(3) {
+                ime.clock += 60
+                ime.onCursor(1)
+                e.flush()
+            }
+            assertEquals("$app", "abc d", e.typed())
+            ime.clock += 60
+            ime.onCursor(-4)
+            e.flush()
+            assertEquals("$app", "a", e.typed())
+        }
+    }
+
+    @Test
     fun sameLettersElsewhereAreNotTheWordBeingTyped() {
         for ((name, underline) in modes) {
             val ime = TestIme("underline" to underline)
