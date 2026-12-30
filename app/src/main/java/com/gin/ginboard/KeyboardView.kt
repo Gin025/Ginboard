@@ -67,7 +67,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         }
 
     private val dp = c.resources.displayMetrics.density
-    private val sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, c.resources.displayMetrics)
+    private val sp = minOf(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, c.resources.displayMetrics), 1.1f * dp)
     private val padH = 3 * dp
     private val padV = 6 * dp
     private val gapH get() = theme.gapH
@@ -241,6 +241,11 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         text.textSize = size * sp
         text.color = color
         text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
+        if (s.length > 1) {
+            val w = text.measureText(s)
+            val room = r.width() - 4 * dp
+            if (w > room && room > 0) text.textSize *= room / w
+        }
         text.getFontMetrics(fm)
         cv.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2f, text)
     }
