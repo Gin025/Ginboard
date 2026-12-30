@@ -257,7 +257,7 @@ class GinIME : InputMethodService(), KbListener {
         cursor.start(info.initialSelStart, info.initialSelEnd)
         if (keep) {
             if (!direct && cursor.pos() >= shown.length) currentInputConnection?.setComposingRegion(cursor.pos() - shown.length, cursor.pos())
-        } else dropWord()
+        } else if (!same || raw.isNotEmpty()) dropWord()
         if (!::th.isInitialized || P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }

@@ -22,7 +22,7 @@ ime() {
 prefs() {
   { echo "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>"; echo "<map>"; echo "$1"; echo "</map>"; } > "$OUT/p.xml"
   adb push "$OUT/p.xml" /data/local/tmp/p.xml >/dev/null
-  adb shell "D=/data/data/$PKG; mkdir -p \$D/shared_prefs; for p in \$(pidof $PKG); do kill -9 \$p; done; cp /data/local/tmp/p.xml \$D/shared_prefs/ginboard.xml; U=\$(stat -c %u \$D); chown \$U:\$U \$D/shared_prefs \$D/shared_prefs/ginboard.xml; chmod 771 \$D/shared_prefs; chmod 660 \$D/shared_prefs/ginboard.xml; restorecon -R \$D/shared_prefs"
+  adb shell "D=/data/data/$PKG; mkdir -p \$D/shared_prefs; for p in \$(pidof $PKG); do kill -9 \$p; done; cp /data/local/tmp/p.xml \$D/shared_prefs/ginboard.xml; [ -n '$2' ] && cp /data/local/tmp/$2.xml \$D/shared_prefs/$2.xml; U=\$(stat -c %u \$D); chown -R \$U:\$U \$D/shared_prefs; chmod 771 \$D/shared_prefs; chmod 660 \$D/shared_prefs/*.xml; restorecon -R \$D/shared_prefs"
   sleep 2
   ime
   sleep 1
@@ -45,7 +45,7 @@ ime
 VI='<string name="uiLang">vi</string>'
 if [ "${NHOM:-tatca}" = tatca ]; then
   prefs "$VI"
-  run macdinh a1Typing a2Delete a3Fields a4Number a5Web a6Flow
+  run macdinh a1Typing a2Delete a3Fields a4Number a5Web a6Flow d1Speed d4Popup d3HardKey
   echo "do muot: $(adb shell dumpsys gfxinfo $PKG | grep -E 'Total frames|Janky frames|percentile' | head -6 | tr -s ' ' | tr '\n' ';')"
   mem truoc
   run macdinh b2Switch
@@ -57,6 +57,10 @@ if [ "${NHOM:-tatca}" = tatca ]; then
   run bathet a1Typing a2Delete a6Flow
   prefs "$VI<string name=\"colorMode\">system</string>"
   run theomay c3Theme
+  python3 "$HERE/clips.py" > "$OUT/ginboard_clips.xml"
+  adb push "$OUT/ginboard_clips.xml" /data/local/tmp/ginboard_clips.xml >/dev/null
+  prefs "$VI" ginboard_clips
+  run nhieumuc d2Clips
   prefs "$VI<string name=\"style\">floris</string><string name=\"colorMode\">light</string>"
   run pc2sang c1Panels
 fi

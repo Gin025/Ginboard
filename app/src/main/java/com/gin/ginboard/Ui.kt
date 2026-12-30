@@ -405,6 +405,7 @@ object Icon {
     const val MIC = 29
     const val VIBRATE = 30
     const val IMAGE = 31
+    const val SUGGEST = 32
 
     private val path = Path()
     private val rect = RectF()
@@ -609,6 +610,12 @@ object Icon {
                 path.lineTo(cx + h * 0.75f, cy + h * 0.5f)
                 cv.drawPath(path, p)
                 cv.drawCircle(cx + h * 0.4f, cy - h * 0.38f, h * 0.13f, p)
+            }
+            SUGGEST -> {
+                rect.set(cx - h, cy - h * 0.5f, cx + h, cy + h * 0.5f)
+                cv.drawRoundRect(rect, h * 0.2f, h * 0.2f, p)
+                cv.drawLine(cx - h * 0.33f, cy - h * 0.2f, cx - h * 0.33f, cy + h * 0.2f, p)
+                cv.drawLine(cx + h * 0.33f, cy - h * 0.2f, cx + h * 0.33f, cy + h * 0.2f, p)
             }
             VIBRATE -> {
                 rect.set(cx - h * 0.38f, cy - h * 0.8f, cx + h * 0.38f, cy + h * 0.8f)

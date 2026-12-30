@@ -14,7 +14,7 @@ public final class CursorTrack {
     }
 
     public void moved(int delta) {
-        if (pos < 0) return;
+        if (pos < 0 || delta == 0) return;
         pos = Math.max(0, pos + delta);
         due.addLast(pos);
         while (due.size() > MAX) due.removeFirst();

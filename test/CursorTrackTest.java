@@ -34,6 +34,14 @@ public class CursorTrackTest {
         is("skipped echoes", true, t.own(7, 7));
         is("old echo is foreign", false, t.own(6, 6));
 
+        t.start(2, 2);
+        t.moved(0);
+        is("same length edit waits for nothing", true, t.quiet());
+        t.moved(1);
+        is("waiting", false, t.quiet());
+        is("echo", true, t.own(3, 3));
+        is("nothing left", true, t.quiet());
+
         t.start(4, 7);
         is("selection has no position", -1, t.pos());
         t.moved(1);
@@ -62,7 +70,7 @@ public class CursorTrackTest {
                 int d = r.nextInt(4) == 0 ? -Math.min(real, 1 + r.nextInt(3)) : 1 + r.nextInt(3);
                 real += d;
                 c.moved(d);
-                if (r.nextInt(3) > 0) wire.addLast(real);
+                if (d != 0 && r.nextInt(3) > 0) wire.addLast(real);
                 while (wire.size() > r.nextInt(6)) {
                     int p = wire.removeFirst();
                     if (!c.own(p, p)) {

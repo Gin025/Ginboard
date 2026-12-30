@@ -534,6 +534,100 @@ class TypingTest {
     }
 
     @Test
+    fun d1Speed() {
+        val pid = sh("pidof com.gin.ginboard").trim()
+        fun cpu(): Long = sh("cat /proc/$pid/stat").substringAfterLast(")").trim().split(" ").let { it[11].toLong() + it[12].toLong() } * 10
+        val a = open("text")
+        val kb = waitKeyboard()!!
+        settle(800)
+        type("xin ", 80, true, spots(kb))
+        settle(500)
+        val text = "nguwowif vieetj nam tooi thichs uoongs caf phee "
+        val c0 = cpu()
+        repeat(4) { type(text, 60, true, spots(kb)) }
+        settle(500)
+        val c1 = cpu()
+        say("cpu moi phim: ${(c1 - c0) * 10 / (text.length * 4) / 10.0} ms (${text.length * 4} phim)")
+        check("go lien 4 cau 60ms", "xin " + "người việt nam tôi thích uống cà phê ".repeat(4), text(a))
+        inst.runOnMainSync { a.finish() }
+        SystemClock.sleep(300)
+    }
+
+    @Test
+    fun d2Clips() {
+        val a = open("text")
+        val kb = waitKeyboard()!!
+        val x = dp(4f) + (kb.width() - dp(8f)) * 1.5f / 7f
+        val y = kb.top - dp(20f)
+        settle(600)
+        val t0 = SystemClock.uptimeMillis()
+        tap(x, y)
+        var n = 0
+        while (SystemClock.uptimeMillis() - t0 < 15000) {
+            n = texts(imeRoot()).size
+            if (n > 6) break
+            SystemClock.sleep(20)
+        }
+        say("mo bo nho tam nhieu muc: ${SystemClock.uptimeMillis() - t0} ms, $n dong chu")
+        settle(1500)
+        shot("clip-nhieu")
+        tap(x, y)
+        settle(600)
+        type("tieengs", 60, true, spots(kb))
+        settle()
+        check("go sau khi mo bo nho tam", "tiếng", text(a))
+        inst.runOnMainSync { a.finish() }
+        SystemClock.sleep(300)
+    }
+
+    @Test
+    fun d3HardKey() {
+        sh("settings put secure show_ime_with_hard_keyboard 0")
+        SystemClock.sleep(500)
+        val a = open("text")
+        settle(1500)
+        say("ban phim roi: ban phim ao ${if (keyboard() == null) "an" else "hien"}")
+        sh("input text abc")
+        settle()
+        check("go ban phim roi", "abc", text(a))
+        sh("settings put secure show_ime_with_hard_keyboard 1")
+        settle(1200)
+        inst.runOnMainSync { a.finish() }
+        SystemClock.sleep(300)
+        one("text", "tieengs", "tiếng", 80)
+    }
+
+    @Test
+    fun d4Popup() {
+        val a = open("text")
+        val kb = waitKeyboard()!!
+        settle(400)
+        val m = spots(kb)
+        val p = m['g']!!
+        val t0 = SystemClock.uptimeMillis()
+        fun ev(act: Int, q: PointF) {
+            val e = MotionEvent.obtain(t0, SystemClock.uptimeMillis(), act, q.x, q.y, 0)
+            e.source = InputDevice.SOURCE_TOUCHSCREEN
+            ua.injectInputEvent(e, false)
+            e.recycle()
+        }
+        ev(MotionEvent.ACTION_DOWN, p)
+        SystemClock.sleep(180)
+        shot("phong-to-phim")
+        ev(MotionEvent.ACTION_UP, p)
+        SystemClock.sleep(900)
+        val o = m['o']!!
+        ev(MotionEvent.ACTION_DOWN, o)
+        SystemClock.sleep(700)
+        shot("nhan-giu-phim")
+        ev(MotionEvent.ACTION_UP, o)
+        settle(500)
+        say("nhan giu phim o ra: " + text(a))
+        inst.runOnMainSync { a.finish() }
+        SystemClock.sleep(300)
+    }
+
+    @Test
     fun z9Total() {
         say("xong nhom")
     }

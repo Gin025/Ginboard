@@ -15,8 +15,7 @@ choice|Đặt dấu|toneStyle|if (P.modern(this)) "new" else "old"
 link|Chọn ảnh|
 link|Danh sách gõ tắt|
 link|Khôi phục cài đặt mặc định|
-link|Kiểm tra bản mới|
-link|Phiên bản|
+link|Phiên bản và cập nhật|
 link|Tùy chỉnh thanh công cụ|
 link|Xóa dữ liệu đã học|
 link|Xóa mục nhạy cảm|
@@ -26,7 +25,7 @@ slider|Làm mờ|bgBlur|0
 slider|Làm tối|bgDim|30
 status|1. Bật Ginboard|
 status|2. Chọn Ginboard|
-status|3. Micro (tùy chọn)|
+status|Micro (tùy chọn)|
 toggle|Bàn phím tương phản cao|contrast|false
 toggle|Bóng đổ dưới phím|shadow|true
 toggle|Bấm xóa để hoàn tác sửa|autoFixUndo|true
