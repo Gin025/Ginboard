@@ -12,7 +12,10 @@ class Key(
     var y = 0f
     var kw = 0f
     var kh = 0f
-    val special: Boolean get() = code != CHAR && code != SPACE
+    val special = code != CHAR && code != SPACE
+    val upper = if (label.length == 1 && label[0].isLetter()) label.uppercase() else label
+    val first = label.substringBefore('\n')
+    val second = label.substringAfter('\n', "")
 
     companion object {
         const val CHAR = 0

@@ -16,15 +16,17 @@ import android.widget.TextView
 import org.json.JSONArray
 import org.json.JSONObject
 
-class ClipItem(val text: String, var pin: Boolean, val time: Long, val secret: Boolean = false)
+class ClipItem(val text: String, val pin: Boolean, val time: Long, val secret: Boolean = false)
 
 object ClipStore {
     const val IMG = "\u0001img:"
     private val thumbs = object : android.util.LruCache<String, android.graphics.Bitmap>(12 * 1024 * 1024) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
     }
-    private var items: MutableList<ClipItem>? = null
+    @Volatile private var items: MutableList<ClipItem>? = null
     private val io = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val pics = java.util.concurrent.Executors.newFixedThreadPool(2)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
 
     fun isImg(t: String) = t.startsWith(IMG)
 
@@ -73,11 +75,22 @@ object ClipStore {
             add(c, key, secret)
             key
         } catch (e: Throwable) {
+            warn("clip image", e)
             null
         }
     }
 
-    fun thumb(c: Context, t: String): android.graphics.Bitmap? {
+    fun loadThumb(c: Context, t: String, done: (android.graphics.Bitmap?) -> Unit) {
+        val hit = synchronized(thumbs) { thumbs.get(t) }
+        if (hit != null) return done(hit)
+        val app = c.applicationContext
+        pics.execute {
+            val b = thumb(app, t)
+            main.post { done(b) }
+        }
+    }
+
+    private fun thumb(c: Context, t: String): android.graphics.Bitmap? {
         synchronized(thumbs) { thumbs.get(t)?.let { return it } }
         return try {
             val f = imgFile(c, t)
@@ -93,6 +106,7 @@ object ClipStore {
             synchronized(thumbs) { thumbs.put(t, b) }
             b
         } catch (e: Throwable) {
+            warn("clip thumb", e)
             null
         }
     }
@@ -105,7 +119,8 @@ object ClipStore {
                 val o = a.getJSONObject(i)
                 out.add(ClipItem(o.getString("t"), o.optBoolean("p"), o.optLong("w"), o.optBoolean("s")))
             }
-        } catch (e: Exception) {
+        } catch (e: org.json.JSONException) {
+            warn("clip history", e)
         }
         return out
     }
@@ -125,6 +140,21 @@ object ClipStore {
         return parse(json).also { items = it }
     }
 
+    fun warm(c: Context) {
+        val app = c.applicationContext
+        io.execute {
+            list(app)
+            val main = app.getSharedPreferences("ginboard", Context.MODE_PRIVATE)
+            if (main.contains("lastClip")) {
+                main.edit().remove("lastClip").apply()
+                P.invalidate()
+            }
+        }
+    }
+
+    @Synchronized
+    fun newest(c: Context): ClipItem? = list(c).firstOrNull()
+
     @Synchronized
     fun load(c: Context): MutableList<ClipItem> = ArrayList(list(c))
 
@@ -135,22 +165,19 @@ object ClipStore {
     private fun save(c: Context, l: List<ClipItem>) {
         val copy = ArrayList(l)
         items = copy
-        val a = JSONArray()
-        for (it in copy) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
-        val json = a.toString()
         val app = c.applicationContext
-        val used = copy.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
-        synchronized(thumbs) {
-            for (k in thumbs.snapshot().keys) if (copy.none { it.text == k }) thumbs.remove(k)
-        }
         io.execute {
-            sp(app).edit().putString("clips", json).commit()
-            try {
-                val now = System.currentTimeMillis()
-                java.io.File(app.filesDir, "clips").listFiles()?.forEach {
-                    if (it.name !in used && now - it.lastModified() > 120_000 && !has(app, IMG + it.name)) it.delete()
-                }
-            } catch (e: Exception) {
+            if (items !== copy) return@execute
+            val a = JSONArray()
+            for (it in copy) a.put(JSONObject().put("t", it.text).put("p", it.pin).put("w", it.time).put("s", it.secret))
+            sp(app).edit().putString("clips", a.toString()).commit()
+            val used = copy.filter { isImg(it.text) }.map { it.text.removePrefix(IMG) }.toSet()
+            synchronized(thumbs) {
+                for (k in thumbs.snapshot().keys) if (k.removePrefix(IMG) !in used) thumbs.remove(k)
+            }
+            val now = System.currentTimeMillis()
+            java.io.File(app.filesDir, "clips").listFiles()?.forEach {
+                if (it.name !in used && now - it.lastModified() > 120_000 && !has(app, IMG + it.name)) it.delete()
             }
         }
     }

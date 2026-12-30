@@ -70,7 +70,9 @@ internal fun GinIME.startVoice() {
                 val ic = currentInputConnection
                 val before = ic?.getTextBeforeCursor(1, 0)?.toString() ?: ""
                 val pre = if (before.isNotEmpty() && !before.endsWith(" ") && !before.endsWith("\n")) " " else ""
+                commitComposing()
                 ic?.commitText(pre + t, 1)
+                track(pre.length + t.length)
             }
             stopVoice(false)
             updateAutoCap()
@@ -88,7 +90,8 @@ internal fun GinIME.startVoice() {
         .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
     try {
         sr.startListening(intent)
-    } catch (e: Exception) {
+    } catch (e: SecurityException) {
+        warn("voice start", e)
         toast(tr("Không bật được micro", "Could not start microphone"))
         stopVoice(false)
     }
@@ -100,18 +103,16 @@ internal fun GinIME.stopVoice(finish: Boolean) {
         return
     }
     if (finish) {
-        try {
-            sr.stopListening()
-        } catch (e: Exception) {
-        }
+        sr.stopListening()
         bar?.showListening(tr("Đang xử lý…", "Processing…"))
         return
     }
-    try {
-        sr.cancel()
-        sr.destroy()
-    } catch (e: Exception) {
-    }
     recognizer = null
+    sr.cancel()
+    try {
+        sr.destroy()
+    } catch (e: IllegalArgumentException) {
+        warn("voice service", e)
+    }
     bar?.showListening(null)
 }

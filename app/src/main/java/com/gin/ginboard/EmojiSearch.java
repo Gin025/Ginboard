@@ -32,15 +32,12 @@ public final class EmojiSearch {
         String n = en.get(e);
         if (n != null) return n;
         StringBuilder b = new StringBuilder();
-        try {
-            for (int i = 0; i < e.length(); ) {
-                int cp = e.codePointAt(i);
-                i += Character.charCount(cp);
-                if (cp == 0xFE0F || cp == 0x200D || (cp >= 0x1F3FB && cp <= 0x1F3FF)) continue;
-                String name = Character.getName(cp);
-                if (name != null) b.append(name).append(' ');
-            }
-        } catch (Exception ex) {
+        for (int i = 0; i < e.length(); ) {
+            int cp = e.codePointAt(i);
+            i += Character.charCount(cp);
+            if (cp == 0xFE0F || cp == 0x200D || (cp >= 0x1F3FB && cp <= 0x1F3FF)) continue;
+            String name = Character.getName(cp);
+            if (name != null) b.append(name).append(' ');
         }
         n = SearchText.fold(b.toString());
         en.put(e, n);

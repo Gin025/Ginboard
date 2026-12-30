@@ -1,20 +1,11 @@
 package com.gin.ginboard
 
 import android.content.Context
-import android.graphics.Typeface
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
-import android.widget.BaseAdapter
 import android.widget.FrameLayout
-import android.widget.GridView
-import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
-import android.widget.ScrollView
-import android.widget.TextView
-import org.json.JSONArray
-import org.json.JSONObject
 
 class Smartbar(
     c: Context,
@@ -29,7 +20,15 @@ class Smartbar(
             refreshMode()
         }
     private val sugg = LinearLayout(c)
-    private val clipChip = c.tv("", 13f, th.text)
+    private val cells = List(3) { i ->
+        c.tv("", 16f, th.text, i == 1).apply {
+            gravity = Gravity.CENTER
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setOnClickListener { onPick(text.toString()) }
+        }
+    }
+    private val lines = List(2) { View(c).apply { setBackgroundColor(th.sub and 0x55FFFFFF) } }
     private var chipText = ""
     private val clipRow = LinearLayout(c)
     private val clipText = c.tv("", 15f, th.text)
@@ -43,15 +42,8 @@ class Smartbar(
 
     init {
         setBackgroundColor(th.bar)
-        clipChip.visibility = View.GONE
         tools.orientation = LinearLayout.HORIZONTAL
         tools.gravity = Gravity.CENTER_VERTICAL
-        clipChip.maxLines = 1
-        clipChip.ellipsize = TextUtils.TruncateAt.END
-        clipChip.background = roundBg(th.key, c.dpf(14))
-        clipChip.setPadding(c.dp(12), c.dp(4), c.dp(12), c.dp(4))
-        clipChip.gravity = Gravity.CENTER_VERTICAL
-        clipChip.setOnClickListener { if (chipText.isNotEmpty()) onPick("\u0000clip:" + chipText) }
         val iconCol = if (th.samsung) th.sub else th.text
         fun icon(parent: LinearLayout, type: Int, act: String, weight: Boolean) {
             val v = IconView(c, type, iconCol, P.barIcon(c))
@@ -85,15 +77,9 @@ class Smartbar(
             actions.gravity = Gravity.CENTER_VERTICAL
             for (a in items) icon(actions, Toolbar.icon(a, false), a, true)
             tools.addView(actions, lp(0, MATCH, 1f))
-            val chipBox = LinearLayout(c)
-            chipBox.gravity = Gravity.CENTER_VERTICAL
-            chipBox.addView(clipChip, lp(0, c.dp(30), 1f).apply { setMargins(c.dp(4), 0, c.dp(8), 0) })
-            chipBox.visibility = View.GONE
-            tools.addView(chipBox, lp(0, MATCH, 1f))
             toggle.setOnClickListener {
                 val open = actions.visibility == View.VISIBLE
-                actions.visibility = if (open) View.GONE else View.VISIBLE
-                chipBox.visibility = if (open) View.VISIBLE else View.GONE
+                actions.visibility = if (open) View.INVISIBLE else View.VISIBLE
                 toggle.rotation = if (open) 180f else 0f
             }
         }
@@ -158,6 +144,10 @@ class Smartbar(
 
         sugg.orientation = LinearLayout.HORIZONTAL
         sugg.gravity = Gravity.CENTER_VERTICAL
+        cells.forEachIndexed { i, t ->
+            if (i > 0) sugg.addView(lines[i - 1], lp(c.dp(1), c.dp(20)))
+            sugg.addView(t, lp(0, MATCH, 1f))
+        }
         addView(sugg, LayoutParams(MATCH, MATCH))
         sugg.visibility = View.GONE
     }
@@ -180,8 +170,6 @@ class Smartbar(
         Toolbar.save(context, th.samsung, l)
         onAction("tbchanged")
     }
-
-    fun setLang(vi: Boolean) {}
 
     fun setClip(text: String?) {
         chipText = text ?: ""
@@ -222,26 +210,14 @@ class Smartbar(
         }
         composing = true
         clipRow.visibility = View.GONE
-        sugg.removeAllViews()
-        val order = when (words.size) {
-            1 -> listOf(words[0])
-            2 -> listOf(words[1], words[0])
-            else -> listOf(words[1], words[0], words[2])
+        val slots = arrayOf(words.getOrNull(1), words[0], words.getOrNull(2))
+        for (i in slots.indices) {
+            val w = slots[i]
+            cells[i].visibility = if (w == null) View.GONE else View.VISIBLE
+            if (w != null && cells[i].text.toString() != w) cells[i].text = w
         }
-        order.forEachIndexed { i, w ->
-            if (i > 0) {
-                val sep = View(context)
-                sep.setBackgroundColor(th.sub and 0x55FFFFFF)
-                sugg.addView(sep, lp(context.dp(1), context.dp(20)))
-            }
-            val t = context.tv(w, 16f, th.text, w == words[0])
-            t.gravity = Gravity.CENTER
-            t.maxLines = 1
-            t.ellipsize = TextUtils.TruncateAt.END
-            if (w == words[0]) t.typeface = Typeface.DEFAULT_BOLD
-            t.setOnClickListener { onPick(w) }
-            sugg.addView(t, lp(0, MATCH, 1f))
-        }
+        lines[0].visibility = cells[0].visibility
+        lines[1].visibility = cells[2].visibility
         tools.visibility = View.GONE
         sugg.visibility = View.VISIBLE
     }

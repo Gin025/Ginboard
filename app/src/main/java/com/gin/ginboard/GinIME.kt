@@ -45,21 +45,28 @@ class GinIME : InputMethodService(), KbListener {
     private var quietField = false
     private var direct = true
     private var shown = ""
-    private var curPos = -1
-    private val expect = ArrayDeque<Int>()
+    private val cursor = CursorTrack()
+    private var fieldType = 0
+    private var rawField = false
 
-    private fun track(delta: Int) {
-        if (curPos < 0) return
-        curPos = maxOf(0, curPos + delta)
-        expect.addLast(curPos)
-        while (expect.size > 60) expect.removeFirst()
+    internal fun track(delta: Int) = cursor.moved(delta)
+
+    private fun stillShown(): Boolean {
+        val t = currentInputConnection?.getTextBeforeCursor(shown.length, 0) ?: return false
+        return t.toString().equals(shown, true)
+    }
+
+    private fun dropWord() {
+        raw.setLength(0)
+        composing = ""
+        shown = ""
+        bar?.showSuggestions(emptyList())
     }
     private var comma = ","
     private var lastSpaceTime = 0L
     private val clipPrefs get() = getSharedPreferences("ginboard", Context.MODE_PRIVATE)
-    internal var lastClip: String
-        get() = clipPrefs.getString("lastClip", "") ?: ""
-        set(v) { clipPrefs.edit().putString("lastClip", v).apply() }
+    internal val lastClip: String
+        get() = ClipStore.newest(this)?.takeIf { it.time >= lastClipTime - 5000 }?.text ?: ""
     internal var lastClipTime: Long
         get() = clipPrefs.getLong("lastClipTime", 0L)
         set(v) { clipPrefs.edit().putLong("lastClipTime", v).apply() }
@@ -77,24 +84,22 @@ class GinIME : InputMethodService(), KbListener {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
         }
-        try {
-            getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
-        } catch (e: Exception) {
-        }
+        getSystemService(ClipboardManager::class.java)?.addPrimaryClipChangedListener(clipListener)
+        ClipStore.warm(this)
     }
 
     override fun onDestroy() {
-        try {
-            getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
-        } catch (e: Exception) {
-        }
+        getSystemService(ClipboardManager::class.java)?.removePrimaryClipChangedListener(clipListener)
+        clipHandler.removeCallbacksAndMessages(null)
+        stopVoice(false)
+        saveDict()
         super.onDestroy()
     }
 
     override fun onCreateInputView(): View {
         th = Theme.of(this)
         builtVer = P.ver(this)
-        vi = P.vi(this)
+        vi = P.vi(this) && !rawField
         val root = LinearLayout(this)
         root.orientation = LinearLayout.VERTICAL
         val bgOn = KbBg.on(this)
@@ -178,15 +183,13 @@ class GinIME : InputMethodService(), KbListener {
     @Suppress("DEPRECATION")
     private fun colorNavBar() {
         val w = window?.window ?: return
-        try {
-            w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-            w.navigationBarColor = th.bg
-            if (android.os.Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = th.bg
-            val d = w.decorView
-            val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-            d.systemUiVisibility = if (th.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
-        } catch (e: Exception) {
-        }
+        if (!::th.isInitialized) return
+        w.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        w.navigationBarColor = th.bg
+        if (android.os.Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = th.bg
+        val d = w.decorView
+        val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        d.systemUiVisibility = if (th.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
     }
 
     override fun onWindowShown() {
@@ -221,7 +224,7 @@ class GinIME : InputMethodService(), KbListener {
         sk.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, p: Int, fromUser: Boolean) {
                 val k = kb ?: return
-                k.keyHdp = 52 * (p + 70) / 100
+                k.keyHdp = P.keyH(this@GinIME, p + 70)
                 k.requestLayout()
             }
 
@@ -241,33 +244,50 @@ class GinIME : InputMethodService(), KbListener {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         super.onStartInputView(info, restarting)
-        endEmojiSearch(false)
-        lastWord = null
-        lastFix = null
-        if (learned == 0) udict = null
-        if (P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
+        val same = restarting && info.inputType == fieldType
+        fieldType = info.inputType
+        direct = !P.underline(this)
+        val keep = same && raw.isNotEmpty() && stillShown()
+        if (!same) {
+            endEmojiSearch(false)
+            lastWord = null
+            lastFix = null
+            if (learned == 0) udict = null
+        }
+        cursor.start(info.initialSelStart, info.initialSelEnd)
+        if (keep) {
+            if (!direct && cursor.pos() >= shown.length) currentInputConnection?.setComposingRegion(cursor.pos() - shown.length, cursor.pos())
+        } else dropWord()
+        if (!::th.isInitialized || P.ver(this) != builtVer || Theme.of(this).dark != th.dark) {
             setInputView(onCreateInputView())
         }
         colorNavBar()
-        raw.setLength(0)
-        composing = ""
-        shown = ""
-        direct = !P.underline(this)
-        curPos = if (info.initialSelStart >= 0 && info.initialSelStart == info.initialSelEnd) info.initialSelStart else -1
-        expect.clear()
+        readClip()
+        if (same) {
+            if (!keep) {
+                if (page != Layouts.LETTERS && !numericField() && fieldEmpty()) setPage(Layouts.LETTERS)
+                updateAutoCap()
+            }
+            refreshLabels()
+            updateClipChip()
+            return
+        }
         val cls = info.inputType and InputType.TYPE_MASK_CLASS
         val variation = info.inputType and InputType.TYPE_MASK_VARIATION
-        quietField = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME ||
-            (cls == InputType.TYPE_CLASS_TEXT && (
-                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
-                    variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
-                    variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
-                ))
-        val numeric = cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
+        val isText = cls == InputType.TYPE_CLASS_TEXT
+        val numeric = numericField()
+        rawField = info.inputType == InputType.TYPE_NULL || (isText && (
+            variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+                variation == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+            ))
+        quietField = numeric || rawField
+        vi = P.vi(this) && !rawField
         comma = when (variation) {
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> if (cls == InputType.TYPE_CLASS_TEXT) "@" else ","
-            InputType.TYPE_TEXT_VARIATION_URI -> if (cls == InputType.TYPE_CLASS_TEXT) "/" else ","
+            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS -> if (isText) "@" else ","
+            InputType.TYPE_TEXT_VARIATION_URI -> if (isText) "/" else ","
             else -> ","
         }
         showKeyboard()
@@ -279,11 +299,15 @@ class GinIME : InputMethodService(), KbListener {
         if (barOn()) bar?.visibility = View.VISIBLE
         setPage(if (numeric) Layouts.NUMPAD else Layouts.LETTERS)
         shift = 0
+        kb?.shift = 0
         updateAutoCap()
         refreshLabels()
-        bar?.showSuggestions(emptyList())
-        readClip()
         updateClipChip()
+    }
+
+    private fun numericField(): Boolean {
+        val cls = fieldType and InputType.TYPE_MASK_CLASS
+        return cls == InputType.TYPE_CLASS_NUMBER || cls == InputType.TYPE_CLASS_PHONE || cls == InputType.TYPE_CLASS_DATETIME
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -292,6 +316,7 @@ class GinIME : InputMethodService(), KbListener {
         commitComposing()
         saveDict()
         kb?.cancelAll()
+        edit?.cancelAll()
         super.onFinishInputView(finishingInput)
     }
 
@@ -300,29 +325,22 @@ class GinIME : InputMethodService(), KbListener {
         candidatesStart: Int, candidatesEnd: Int
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
-        if (direct) {
-            val idx = expect.indexOf(newSelStart)
-            if (idx >= 0) {
-                repeat(idx + 1) { expect.removeFirst() }
-            } else if (curPos < 0 || newSelStart != curPos) {
-                val wasUnknown = curPos < 0
-                curPos = newSelStart
-                expect.clear()
-                if (raw.isNotEmpty() && !wasUnknown) {
-                    raw.setLength(0)
-                    composing = ""
-                    shown = ""
-                    bar?.showSuggestions(emptyList())
-                }
+        val mine = cursor.own(newSelStart, newSelEnd)
+        if (raw.isNotEmpty()) {
+            val spanOk = candidatesStart >= 0 && newSelStart == candidatesEnd
+            val ok = newSelStart == newSelEnd && when {
+                direct -> mine || stillShown()
+                spanOk || (mine && !cursor.quiet()) -> true
+                mine && stillShown() -> currentInputConnection?.setComposingRegion(newSelStart - shown.length, newSelStart) == true
+                else -> false
             }
-        } else if (raw.isNotEmpty() && (candidatesStart < 0 || newSelStart != candidatesEnd || newSelEnd != candidatesEnd)) {
-            raw.setLength(0)
-            composing = ""
-            currentInputConnection?.finishComposingText()
-            bar?.showSuggestions(emptyList())
+            if (!ok) {
+                if (!direct) currentInputConnection?.finishComposingText()
+                dropWord()
+            }
         }
-        if (lastFix != null && (newSelStart != newSelEnd || SystemClock.uptimeMillis() - fixTime > 250)) lastFix = null
-        if (raw.isEmpty() && lastWord != null && SystemClock.uptimeMillis() - nextTime > 250) {
+        if (!mine) lastFix = null
+        if (!mine && raw.isEmpty() && lastWord != null) {
             lastWord = null
             bar?.showSuggestions(emptyList())
         }
@@ -340,7 +358,6 @@ class GinIME : InputMethodService(), KbListener {
         val k = kb ?: return
         k.spaceLabel = if (th.samsung) (if (vi) "Tiếng Việt" else "English")
         else (if (vi) "Tiếng Việt (Việt Nam)" else "English (US)")
-        bar?.setLang(vi)
         val info = currentInputEditorInfo
         val action = (info?.imeOptions ?: 0) and EditorInfo.IME_MASK_ACTION
         val noEnter = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
@@ -382,7 +399,10 @@ class GinIME : InputMethodService(), KbListener {
             "clip" -> {
                 if (clip == null) {
                     val v = ClipPanel(this, th, { s ->
-                        if (ClipStore.isImg(s)) pasteImage(s) else currentInputConnection?.commitText(s, 1)
+                        if (ClipStore.isImg(s)) pasteImage(s) else {
+                            currentInputConnection?.commitText(s, 1)
+                            track(s.length)
+                        }
                         showPanel("kb")
                     }, { showPanel("kb") })
                     clip = v
@@ -565,24 +585,18 @@ class GinIME : InputMethodService(), KbListener {
         if (w.startsWith("\u0000clip:")) {
             commitComposing()
             val cv = w.removePrefix("\u0000clip:")
-            if (ClipStore.isImg(cv)) pasteImage(cv) else ic.commitText(cv, 1)
+            if (ClipStore.isImg(cv)) pasteImage(cv) else {
+                ic.commitText(cv, 1)
+                track(cv.length)
+            }
             lastClipTime = 0L
             updateClipChip()
             return
         }
-        if (direct) {
-            replaceShown(w)
-            shown = ""
-        } else {
-            ic.setComposingText(w, 1)
-            ic.finishComposingText()
-        }
+        putWord(w)
         ic.commitText(" ", 1)
         track(1)
-        raw.setLength(0)
-        composing = ""
         learnWord(w)
-        bar?.showSuggestions(emptyList())
         showNext()
         updateAutoCap()
     }
@@ -594,17 +608,9 @@ class GinIME : InputMethodService(), KbListener {
     private fun learnOn() = P.b(this, "learnWords", false) || P.b(this, "nextWord", false)
 
     private var dictGen = -1
-    private var nextTime = 0L
-
-    private fun privateField(): Boolean {
-        if (quietField) return true
-        val it = currentInputEditorInfo?.inputType ?: 0
-        return (it and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
-            (it and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-    }
 
     private fun canLearn(): Boolean {
-        if (!learnOn() || privateField()) return false
+        if (!learnOn() || quietField) return false
         val opt = currentInputEditorInfo?.imeOptions ?: 0
         return (opt and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) == 0
     }
@@ -643,9 +649,8 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private fun showNext() {
-        nextTime = SystemClock.uptimeMillis()
         val w = lastWord ?: return
-        if (!P.b(this, "nextWord", false) || privateField() || emojiQuery != null) return
+        if (!P.b(this, "nextWord", false) || quietField || emojiQuery != null) return
         val n = dict().next(w, 3)
         if (n.isNotEmpty()) bar?.showSuggestions(n)
     }
@@ -653,16 +658,15 @@ class GinIME : InputMethodService(), KbListener {
     private fun toggleLang() {
         commitComposing()
         vi = !vi
-        P.putRaw(this, "vi", vi)
+        if (!rawField) P.putRaw(this, "vi", vi)
         refreshLabels()
     }
 
     private fun updateComposing() {
-        val ic = currentInputConnection ?: return
         composing = if (vi) VietEngine.processPlus(raw.toString(), P.typeMode(this), P.modern(this), P.strict(this), P.b(this, "telexPlus", false)) else raw.toString()
-        if (direct) replaceShown(composing) else ic.setComposingText(composing, 1)
+        showWord(composing)
         val dictS = if (P.suggest(this) && !quietField) Dict.suggest(composing, vi) else emptyList()
-        val mine = if (P.b(this, "learnWords", false) && !privateField()) dict().prefix(composing, 2) else emptyList()
+        val mine = if (P.b(this, "learnWords", false) && !quietField) dict().prefix(composing, 2) else emptyList()
         val base = (mine + dictS).distinctBy { it.lowercase() }.take(3)
         val sc = shortcutFor(false)
         var list = if (sc != null) listOf(sc) + base.filter { it != sc } else base
@@ -674,10 +678,8 @@ class GinIME : InputMethodService(), KbListener {
     private var emojiSugg: String? = null
     private var lastFix: Pair<String, String>? = null
 
-    private var fixTime = 0L
-
     private fun autoFixFor(): String? {
-        if (!vi || raw.isEmpty() || !P.b(this, "autoFix", false) || privateField()) return null
+        if (!vi || raw.isEmpty() || !P.b(this, "autoFix", false) || quietField) return null
         val t = currentInputEditorInfo?.inputType ?: 0
         val v = t and InputType.TYPE_MASK_VARIATION
         if ((t and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0 || v == InputType.TYPE_TEXT_VARIATION_URI ||
@@ -713,10 +715,6 @@ class GinIME : InputMethodService(), KbListener {
 
     private fun shortcutFor(onSpace: Boolean): String? {
         if (!P.b(this, "shortcut", false) || quietField || raw.isEmpty()) return null
-        val it = currentInputEditorInfo?.inputType ?: 0
-        if ((it and InputType.TYPE_MASK_CLASS) == InputType.TYPE_CLASS_TEXT &&
-            (it and InputType.TYPE_MASK_VARIATION) == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
-        ) return null
         val mode = P.s(this, "shortcutMode", "both")
         if (onSpace && mode == "suggest") return null
         if (!onSpace && mode == "space") return null
@@ -733,40 +731,35 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private fun replaceWord(w: String) {
-        val ic = currentInputConnection ?: return
-        if (direct) {
-            replaceShown(w)
-            shown = ""
-        } else {
-            ic.setComposingText(w, 1)
-            ic.finishComposingText()
-        }
-        raw.setLength(0)
-        composing = ""
+        putWord(w)
         lastWord = null
-        bar?.showSuggestions(emptyList())
     }
 
-    private fun replaceShown(t: String) {
+    private fun putWord(w: String) {
+        showWord(w)
+        if (!direct) currentInputConnection?.finishComposingText()
+        dropWord()
+    }
+
+    private fun showWord(t: String) {
         val ic = currentInputConnection ?: return
-        var p = 0
-        while (p < shown.length && p < t.length && shown[p] == t[p]) p++
-        ic.beginBatchEdit()
-        if (shown.length > p) ic.deleteSurroundingText(shown.length - p, 0)
-        if (t.length > p) ic.commitText(t.substring(p), 1)
-        ic.endBatchEdit()
-        if (shown.length != p || t.length != p) track((t.length - p) - (shown.length - p))
+        if (direct) {
+            var p = 0
+            while (p < shown.length && p < t.length && shown[p] == t[p]) p++
+            ic.beginBatchEdit()
+            if (shown.length > p) ic.deleteSurroundingText(shown.length - p, 0)
+            if (t.length > p) ic.commitText(t.substring(p), 1)
+            ic.endBatchEdit()
+        } else ic.setComposingText(t, 1)
+        if (t != shown) track(t.length - shown.length)
         shown = t
     }
 
     internal fun commitComposing() {
         if (raw.isEmpty()) return
         learnWord(composing)
-        shown = ""
         if (!direct) currentInputConnection?.finishComposingText()
-        raw.setLength(0)
-        composing = ""
-        bar?.showSuggestions(emptyList())
+        dropWord()
     }
 
     internal fun updateAutoCap() {
@@ -801,7 +794,7 @@ class GinIME : InputMethodService(), KbListener {
         val ic = currentInputConnection ?: return
         val isLetter = text.length == 1 && text[0].isLetter()
         val vniDigit = vi && P.typeMode(this) == VietEngine.VNI && raw.isNotEmpty() && text.length == 1 && text[0].isDigit()
-        if (isLetter || vniDigit) {
+        if ((isLetter || vniDigit) && (vi || !rawField)) {
             raw.append(text)
             updateComposing()
         } else {
@@ -851,12 +844,11 @@ class GinIME : InputMethodService(), KbListener {
                     replaceWord(it)
                     lastWord = prev
                     learnWord(it)
-                    fixTime = SystemClock.uptimeMillis()
                 }
                 commitComposing()
                 val now = SystemClock.uptimeMillis()
                 val before = ic?.getTextBeforeCursor(2, 0)?.toString() ?: ""
-                if (P.dblSpace(this) && now - lastSpaceTime < 700 && before.length == 2 &&
+                if (P.dblSpace(this) && !quietField && now - lastSpaceTime < 700 && before.length == 2 &&
                     before[1] == ' ' && before[0].isLetterOrDigit()
                 ) {
                     ic?.deleteSurroundingText(1, 0)
@@ -906,42 +898,21 @@ class GinIME : InputMethodService(), KbListener {
     }
 
     private fun sendDel() {
-        val ic = currentInputConnection ?: return
+        if (currentInputConnection == null) return
         if (raw.isNotEmpty()) {
-            val cur = composing
-            if (cur.length <= 1) {
-                raw.setLength(0)
-                composing = ""
-                if (direct) {
-                    replaceShown("")
-                } else {
-                    ic.setComposingText("", 1)
-                    ic.finishComposingText()
+            val mode = if (vi) P.typeMode(this) else VietEngine.OFF
+            val d = VietEngine.deleteStep(raw.toString(), composing, mode, P.modern(this), P.strict(this), P.b(this, "telexPlus", false))
+            when (d.kind) {
+                VietEngine.DEL_REPROCESS -> {
+                    raw.setLength(0)
+                    raw.append(d.raw)
+                    updateComposing()
                 }
-                bar?.showSuggestions(emptyList())
-                updateAutoCap()
-            } else {
-                val mode = if (vi) P.typeMode(this) else VietEngine.OFF
-                val d = VietEngine.deleteStep(raw.toString(), cur, mode, P.modern(this), P.strict(this), P.b(this, "telexPlus", false))
-                when (d.kind) {
-                    VietEngine.DEL_REPROCESS -> {
-                        raw.setLength(0)
-                        raw.append(d.raw)
-                        updateComposing()
-                    }
-                    else -> {
-                        if (direct) {
-                            replaceShown(d.text)
-                        } else {
-                            ic.setComposingText(d.text, 1)
-                            ic.finishComposingText()
-                        }
-                        raw.setLength(0)
-                        composing = ""
-                        shown = ""
-                        bar?.showSuggestions(emptyList())
-                    }
+                VietEngine.DEL_CLEAR -> {
+                    putWord("")
+                    updateAutoCap()
                 }
+                else -> putWord(d.text)
             }
             return
         }
@@ -979,12 +950,22 @@ class GinIME : InputMethodService(), KbListener {
         lastFix = null
         if (emojiQuery != null) return
         commitComposing()
+        lastWord = null
+        bar?.showSuggestions(emptyList())
         val ic = currentInputConnection ?: return
-        val et = try {
-            ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
-        } catch (e: Exception) {
-            null
+        val at = cursor.pos()
+        val n = kotlin.math.abs(steps)
+        val near = if (at < 0) null else if (steps > 0) ic.getTextAfterCursor(n + 1, 0) else ic.getTextBeforeCursor(n + 1, 0)
+        if (near != null) {
+            var d = minOf(n, near.length)
+            if (d in 1 until near.length && Character.isLowSurrogate(near[if (steps > 0) d else near.length - d])) d++
+            if (d == 0) return
+            val to = if (steps > 0) at + d else at - d
+            ic.setSelection(to, to)
+            track(to - at)
+            return
         }
+        val et = ic.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)
         if (et?.text != null && et.selectionStart >= 0) {
             val len = et.text.length
             val cur = if (steps > 0) maxOf(et.selectionStart, et.selectionEnd) else minOf(et.selectionStart, et.selectionEnd)
@@ -995,7 +976,7 @@ class GinIME : InputMethodService(), KbListener {
             return
         }
         val code = if (steps > 0) KeyEvent.KEYCODE_DPAD_RIGHT else KeyEvent.KEYCODE_DPAD_LEFT
-        repeat(kotlin.math.abs(steps)) { sendDownUpKeyEvents(code) }
+        repeat(n) { sendDownUpKeyEvents(code) }
     }
 
     override fun onSpaceSwipe() {
@@ -1033,13 +1014,13 @@ class GinIME : InputMethodService(), KbListener {
         val v = vibrator ?: return
         if (!v.hasVibrator()) return
         try {
-            if (Build.VERSION.SDK_INT >= 29) v.vibrate(VibrationEffect.createPredefined(effect))
-            else v.vibrate(VibrationEffect.createOneShot(fallbackMs, VibrationEffect.DEFAULT_AMPLITUDE))
-        } catch (e: Exception) {
-            try {
-                v.vibrate(VibrationEffect.createOneShot(fallbackMs, VibrationEffect.DEFAULT_AMPLITUDE))
-            } catch (e2: Exception) {
-            }
+            v.vibrate(
+                if (Build.VERSION.SDK_INT >= 29) VibrationEffect.createPredefined(effect)
+                else VibrationEffect.createOneShot(fallbackMs, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+        } catch (e: RuntimeException) {
+            warn("vibrate", e)
+            vibrator = null
         }
     }
 

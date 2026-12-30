@@ -10,11 +10,18 @@ object Dict {
     @Volatile private var loading = false
     @Volatile private var fixerObj: AutoFix? = null
 
+    @Volatile private var fixerLoading = false
+
     fun fixer(): AutoFix? {
         fixerObj?.let { return it }
         val v = vi
-        if (v.isEmpty()) return null
-        return AutoFix(v.toList(), en.toList()).also { fixerObj = it }
+        if (v.isEmpty() || fixerLoading) return null
+        fixerLoading = true
+        Thread {
+            fixerObj = AutoFix(v.toList(), en.toList())
+            fixerLoading = false
+        }.start()
+        return null
     }
 
     fun load(c: Context) {
@@ -23,21 +30,25 @@ object Dict {
         val app = c.applicationContext
         Thread {
             try {
-                val v = app.assets.open("vi.txt").bufferedReader().readLines().filter { it.isNotBlank() }.toTypedArray()
+                val v = app.assets.open("vi.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }.toTypedArray()
                 val k = Array(v.size) { strip(v[it]) }
-                val e = app.assets.open("en.txt").bufferedReader().readLines().filter { it.isNotBlank() }.toTypedArray()
-                vi = v
-                viKey = k
+                val e = app.assets.open("en.txt").bufferedReader().use { it.readLines() }.filter { it.isNotBlank() }.toTypedArray()
                 en = e
-            } catch (ex: Exception) {
+                viKey = k
+                vi = v
+                if (P.b(app, "autoFix", false)) fixer()
+            } catch (ex: java.io.IOException) {
+                warn("word list", ex)
             }
             loading = false
         }.start()
     }
 
+    private val MARKS = Regex("\\p{Mn}+")
+
     fun strip(s: String): String =
         Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "")
+            .replace(MARKS, "")
             .replace('đ', 'd')
 
     fun suggest(word: String, useVi: Boolean, n: Int = 3): List<String> {

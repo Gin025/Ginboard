@@ -113,19 +113,20 @@ public final class UserDict {
         if (s == null) return d;
         for (String line : s.split("\n")) {
             String[] f = line.split("\t");
-            try {
-                if (f.length == 3 && f[0].equals("w") && wordOk(f[1])) {
-                    String k = key(f[1]);
-                    d.count.put(k, Integer.parseInt(f[2]));
-                    d.spell.put(k, f[1]);
-                } else if (f.length == 4 && f[0].equals("p") && wordOk(f[1]) && wordOk(f[2])) {
-                    String pk = key(f[1]) + " " + key(f[2]);
-                    d.pair.put(pk, Integer.parseInt(f[3]));
-                    d.pairSpell.put(pk, f[2]);
-                }
-            } catch (NumberFormatException e) {
+            if (f.length == 3 && f[0].equals("w") && wordOk(f[1])) {
+                String k = key(f[1]);
+                d.count.put(k, times(f[2]));
+                d.spell.put(k, f[1]);
+            } else if (f.length == 4 && f[0].equals("p") && wordOk(f[1]) && wordOk(f[2])) {
+                String pk = key(f[1]) + " " + key(f[2]);
+                d.pair.put(pk, times(f[3]));
+                d.pairSpell.put(pk, f[2]);
             }
         }
         return d;
+    }
+
+    private static int times(String s) {
+        return s.matches("[0-9]{1,9}") ? Math.max(1, Integer.parseInt(s)) : 1;
     }
 }

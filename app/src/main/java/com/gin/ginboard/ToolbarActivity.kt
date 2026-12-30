@@ -67,8 +67,8 @@ class ToolbarActivity : AppCompatActivity() {
         root.addView(
             tv(
                 tr(
-                    "Bật/tắt từng nút, dùng ▲ ▼ để đổi thứ tự. Trên bàn phím, nhấn giữ một nút của thanh công cụ để mở lại màn hình này.",
-                    "Toggle buttons and reorder with ▲ ▼. On the keyboard, long-press a toolbar button to open this screen."
+                    "Bật/tắt từng nút, dùng ▲ ▼ để đổi thứ tự. Trên bàn phím, nhấn giữ một nút của thanh công cụ để mở bảng công cụ rồi kéo thả.",
+                    "Toggle buttons and reorder with ▲ ▼. On the keyboard, long-press a toolbar button to open the tools panel, then drag and drop."
                 ), 13f, sub
             ).apply { setPadding(dp(8), dp(12), dp(8), dp(6)) }
         )

@@ -7,9 +7,11 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.PopupWindow
 import android.widget.TextView
@@ -64,20 +66,23 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             invalidate()
         }
 
-    private val padH = c.dpf(3)
-    private val padV = c.dpf(6)
+    private val dp = c.resources.displayMetrics.density
+    private val sp = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 1f, c.resources.displayMetrics)
+    private val padH = 3 * dp
+    private val padV = 6 * dp
     private val gapH get() = theme.gapH
     private val gapV get() = theme.gapV
     private val radius get() = theme.radius
-    private val shadowOff = c.dpf(1.5f)
+    private val shadowOff = 1.5f * dp
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val iconP = Paint(Paint.ANTI_ALIAS_FLAG)
     private val border = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = c.dpf(1.5f)
+        strokeWidth = 1.5f * dp
     }
     private val r = RectF()
+    private val fm = Paint.FontMetrics()
 
     private var active: Key? = null
     private var activeId = -1
@@ -99,6 +104,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private var previewWin: PopupWindow? = null
     private var previewTv: TextView? = null
+    private val closePreview = Runnable { previewWin?.dismiss() }
     private var altWin: PopupWindow? = null
     private val altCells = ArrayList<TextView>()
     private var altItems: List<String> = emptyList()
@@ -110,7 +116,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     private var altRows = 1
     private var altSel = 0
 
-    fun totalHeight(): Int = (rowCount * context.dpf(keyHdp) + padV * 2).toInt()
+    fun totalHeight(): Int = (rowCount * keyHdp * dp + padV * 2).toInt()
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), totalHeight())
@@ -142,13 +148,13 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private fun isLetter(s: String) = s.length == 1 && s[0].isLetter()
 
-    private fun display(k: Key): String =
-        if (shift > 0 && isLetter(k.label)) k.label.uppercase() else k.label
+    private fun display(k: Key): String = if (shift > 0) k.upper else k.label
 
     override fun onDraw(cv: Canvas) {
         super.onDraw(cv)
         if (!bgImage) cv.drawColor(theme.bg)
-        for (row in rows) for (k in row) {
+        for (i in rows.indices) for (j in rows[i].indices) {
+            val k = rows[i][j]
             if (k.code == Key.SPACER) continue
             r.set(k.x + gapH, k.y + gapV / 2, k.x + k.kw - gapH, k.y + k.kh - gapV / 2)
             val boxed = theme.keyBoxes || k.code == Key.SPACE || k === active
@@ -196,7 +202,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                     else -> fg
                 }
                 val drawType = if (theme.samsung && k.code == Key.SHIFT && type == Icon.SHIFT_ON) Icon.SHIFT else type
-                Icon.draw(cv, drawType, cx, cy, context.dpf(if (theme.samsung) 16 else 18), col, iconP)
+                Icon.draw(cv, drawType, cx, cy, (if (theme.samsung) 16 else 18) * dp, col, iconP)
                 continue
             }
             if (k.code == Key.SPACE) {
@@ -204,11 +210,10 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 continue
             }
             val label = display(k)
-            if (label.contains('\n')) {
-                val parts = label.split('\n')
-                val lh = context.dpf(6.5f)
-                drawText(cv, parts[0], cx, cy - lh, 11f * theme.fontScale, fg, false)
-                drawText(cv, parts.getOrElse(1) { "" }, cx, cy + lh, 11f * theme.fontScale, fg, false)
+            if (k.second.isNotEmpty()) {
+                val lh = 6.5f * dp
+                drawText(cv, k.first, cx, cy - lh, 11f * theme.fontScale, fg, false)
+                drawText(cv, k.second, cx, cy + lh, 11f * theme.fontScale, fg, false)
                 continue
             }
             val big = label.length == 1 || (label.length == 2 && !label[0].isLetterOrDigit())
@@ -219,24 +224,24 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
                 theme.samsung -> 20f
                 else -> 22f
             }
-            val cyText = if (theme.samsung && k.hint != null && theme.hints) cy + context.dpf(1.5f) else cy
+            val cyText = if (theme.samsung && k.hint != null && theme.hints) cy + 1.5f * dp else cy
             drawText(cv, label, cx, cyText, size * theme.fontScale, fg, false)
             if (k.hint != null && theme.hints) {
-                text.textSize = (if (theme.samsung) 9.5f else 11f) * resources.displayMetrics.scaledDensity
+                text.textSize = (if (theme.samsung) 9.5f else 11f) * sp
                 text.color = theme.sub
                 text.typeface = if (theme.samsung) Typeface.DEFAULT else Typeface.MONOSPACE
-                val hx = if (theme.samsung) r.right - context.dpf(6) else r.right - context.dpf(7)
-                val hy = if (theme.samsung) r.top + context.dpf(11) else r.top + context.dpf(13)
+                val hx = r.right - (if (theme.samsung) 6 else 7) * dp
+                val hy = r.top + (if (theme.samsung) 11 else 13) * dp
                 cv.drawText(k.hint, hx, hy, text)
             }
         }
     }
 
-    private fun drawText(cv: Canvas, s: String, cx: Float, cy: Float, sp: Float, color: Int, bold: Boolean) {
-        text.textSize = sp * resources.displayMetrics.scaledDensity
+    private fun drawText(cv: Canvas, s: String, cx: Float, cy: Float, size: Float, color: Int, bold: Boolean) {
+        text.textSize = size * sp
         text.color = color
         text.typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-        val fm = text.fontMetrics
+        text.getFontMetrics(fm)
         cv.drawText(s, cx, cy - (fm.ascent + fm.descent) / 2f, text)
     }
 
@@ -302,7 +307,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
 
     private fun move(x: Float, y: Float) {
         val k = active ?: return
-        if (k.code == Key.DEL && delSwipe && !delWordFired && !delRepeating && x < spaceStartX - context.dp(36)) {
+        if (k.code == Key.DEL && delSwipe && !delWordFired && !delRepeating && x < spaceStartX - 36 * dp) {
             delWordFired = true
             h.removeCallbacks(repeatR)
             l.onDeleteWord()
@@ -313,19 +318,19 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
             return
         }
         if (k.code == Key.SPACE && spaceMode == "lang") {
-            if (!spaceMoved && abs(x - spaceStartX) > context.dpf(16)) {
+            if (!spaceMoved && abs(x - spaceStartX) > 16 * dp) {
                 spaceMoved = true
                 h.removeCallbacks(longR)
             }
-            if (spaceMoved && !spaceSwiped && abs(x - spaceStartX) > context.dpf(48)) {
+            if (spaceMoved && !spaceSwiped && abs(x - spaceStartX) > 48 * dp) {
                 spaceSwiped = true
                 l.onSpaceSwipe()
             }
             return
         }
         if (k.code == Key.SPACE && spaceMode == "cursor") {
-            val step = context.dpf(11)
-            if (!spaceMoved && abs(x - spaceStartX) > context.dpf(16)) {
+            val step = 11 * dp
+            if (!spaceMoved && abs(x - spaceStartX) > 16 * dp) {
                 spaceMoved = true
                 spaceLastX = x
                 h.removeCallbacks(longR)
@@ -385,39 +390,50 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         return loc
     }
 
+    private fun popup(win: PopupWindow, x: Int, y: Int) {
+        if (windowToken == null) return
+        try {
+            win.showAtLocation(this, Gravity.NO_GRAVITY, x, y)
+        } catch (e: WindowManager.BadTokenException) {
+            warn("key popup", e)
+        }
+    }
+
     private fun showPreview(k: Key) {
         val loc = winLoc()
-        val pw = maxOf(k.kw * 1.15f, context.dpf(44)).toInt()
+        val pw = maxOf(k.kw * 1.15f, 44 * dp).toInt()
         val ph = (k.kh * 1.25f).toInt()
         val x = (loc[0] + k.x + k.kw / 2 - pw / 2).toInt()
-        val y = (loc[1] + k.y - ph + context.dpf(2)).toInt()
-        var tv = previewTv
-        var win = previewWin
-        if (tv == null || win == null) {
-            tv = TextView(context)
+        val y = (loc[1] + k.y - ph + 2 * dp).toInt()
+        val win = previewWin ?: PopupWindow(context).also {
+            val tv = TextView(context)
             tv.gravity = Gravity.CENTER
             tv.textSize = 26f
-            win = PopupWindow(tv, pw, ph, false)
-            win.isClippingEnabled = false
-            win.isTouchable = false
-            win.animationStyle = 0
+            tv.setTextColor(theme.text)
+            tv.background = roundBg(theme.popup, radius)
+            it.contentView = tv
+            it.setBackgroundDrawable(null)
+            it.isClippingEnabled = false
+            it.isTouchable = false
+            it.animationStyle = 0
             previewTv = tv
-            previewWin = win
+            previewWin = it
         }
-        tv.text = display(k)
-        tv.setTextColor(theme.text)
-        tv.background = roundBg(theme.popup, radius)
-        try {
-            if (win.isShowing) win.update(x, y, pw, ph) else win.showAtLocation(this, Gravity.NO_GRAVITY, x, y)
-        } catch (e: Exception) {
+        h.removeCallbacks(closePreview)
+        previewTv?.text = display(k)
+        previewTv?.visibility = VISIBLE
+        if (win.isShowing) win.update(x, y, pw, ph) else {
+            win.width = pw
+            win.height = ph
+            popup(win, x, y)
         }
     }
 
     private fun hidePreview() {
-        try {
-            previewWin?.dismiss()
-        } catch (e: Exception) {
-        }
+        if (previewWin?.isShowing != true) return
+        previewTv?.visibility = INVISIBLE
+        h.removeCallbacks(closePreview)
+        h.postDelayed(closePreview, 500)
     }
 
     private fun showAlts(k: Key) {
@@ -426,14 +442,14 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         val loc = winLoc()
         altCols = minOf(items.size, 9)
         altRows = (items.size + altCols - 1) / altCols
-        altCellW = maxOf(minOf(k.kw * 0.95f, (width - padH * 2) / altCols), context.dpf(30))
+        altCellW = maxOf(minOf(k.kw * 0.95f, (width - padH * 2) / altCols), 30 * dp)
         altCellH = k.kh * 0.95f
         val pw = (altCellW * altCols).toInt()
         val ph = (altCellH * altRows).toInt()
         var vx = k.x + k.kw / 2 - altCellW / 2
         vx = vx.coerceAtMost(width - pw - padH).coerceAtLeast(padH)
         altX0 = vx
-        altY0 = k.y - ph + context.dpf(2)
+        altY0 = k.y - ph + 2 * dp
         val grid = LinearLayout(context)
         grid.orientation = LinearLayout.VERTICAL
         grid.background = roundBg(theme.popup, radius)
@@ -465,10 +481,7 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
         altWin = win
         altSel = 0
         paintAlts()
-        try {
-            win.showAtLocation(this, Gravity.NO_GRAVITY, (loc[0] + vx).toInt(), (loc[1] + altY0).toInt())
-        } catch (e: Exception) {
-        }
+        popup(win, (loc[0] + vx).toInt(), (loc[1] + altY0).toInt())
     }
 
     private fun selectAlt(x: Float, y: Float) {
@@ -495,19 +508,17 @@ class KeyboardView(c: Context, private val l: KbListener) : View(c) {
     }
 
     private fun hideAlts() {
-        try {
-            altWin?.dismiss()
-        } catch (e: Exception) {
-        }
+        altWin?.dismiss()
         altWin = null
     }
 
     fun cancelAll() {
         h.removeCallbacksAndMessages(null)
-        hidePreview()
+        previewWin?.dismiss()
         hideAlts()
         active = null
         activeId = -1
+        invalidate()
     }
 
     override fun onDetachedFromWindow() {

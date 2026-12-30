@@ -25,6 +25,13 @@ class EditPanel(
     private var selecting = false
     private lateinit var selBtn: TextView
 
+    fun cancelAll() = h.removeCallbacksAndMessages(null)
+
+    override fun onDetachedFromWindow() {
+        cancelAll()
+        super.onDetachedFromWindow()
+    }
+
     init {
         orientation = VERTICAL
         setBackgroundColor(th.bg)

@@ -11,6 +11,7 @@ $J Sim app/src/main/assets/vi.txt test/known-failures.txt strict
 $J OrderTest app/src/main/assets/vi.txt test/known-failures.txt
 $J EnTest app/src/main/assets/en.txt
 $J DelTest app/src/main/assets/vi.txt
+$J CursorTrackTest
 $J SearchTest
 $J BgImageTest
 $J ShortcutsTest

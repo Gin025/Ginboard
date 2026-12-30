@@ -37,16 +37,17 @@ class Palette(val dark: Boolean, val bg: Int, val card: Int, val text: Int, val 
 
 @Suppress("DEPRECATION")
 fun android.app.Activity.systemBars(p: Palette) {
-    try {
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        window.statusBarColor = p.bg
-        window.navigationBarColor = p.bg
-        if (android.os.Build.VERSION.SDK_INT >= 28) window.navigationBarDividerColor = p.bg
-        val d = window.decorView
-        val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        d.systemUiVisibility = if (p.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
-    } catch (e: Exception) {
-    }
+    window.addFlags(android.view.WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+    window.statusBarColor = p.bg
+    window.navigationBarColor = p.bg
+    if (android.os.Build.VERSION.SDK_INT >= 28) window.navigationBarDividerColor = p.bg
+    val d = window.decorView
+    val f = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+    d.systemUiVisibility = if (p.dark) d.systemUiVisibility and f.inv() else d.systemUiVisibility or f
+}
+
+fun warn(what: String, e: Throwable) {
+    android.util.Log.w("Ginboard", "$what: ${e.javaClass.simpleName}")
 }
 
 fun Context.dp(v: Number): Int = (v.toFloat() * resources.displayMetrics.density + 0.5f).toInt()
@@ -108,7 +109,13 @@ object P {
     fun underline(c: Context) = b(c, "underline", false)
     fun strict(c: Context) = b(c, "strict", false)
     fun numRow(c: Context) = b(c, "numRow", true)
-    fun keyH(c: Context) = 52 * heightPct(c) / 100
+    fun keyH(c: Context, pct: Int = heightPct(c)): Int {
+        val h = 52 * pct / 100
+        val cfg = c.resources.configuration
+        if (cfg.orientation != Configuration.ORIENTATION_LANDSCAPE) return h
+        val room = (cfg.screenHeightDp * 62 / 100 - barH(c) - 12) / (if (numRow(c)) 5 else 4)
+        return minOf(h, room.coerceAtLeast(28))
+    }
     fun vibrate(c: Context) = s(c, "vibrate", "light")
     fun sound(c: Context) = b(c, "sound", false)
     fun autoCap(c: Context) = b(c, "autoCap", true)
