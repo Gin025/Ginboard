@@ -15,6 +15,7 @@ public final class VietEngine {
             "aáàảãạ", "ăắằẳẵặ", "âấầẩẫậ", "eéèẻẽẹ", "êếềểễệ", "iíìỉĩị",
             "oóòỏõọ", "ôốồổỗộ", "ơớờởỡợ", "uúùủũụ", "ưứừửữự", "yýỳỷỹỵ"
     };
+    private static final String KEYS = "sfrxjdaeow";
     private static final Set<String> INITIALS = new HashSet<>();
     private static final Set<String> FINALS = new HashSet<>();
     private static final Set<String> CLUSTERS = new HashSet<>();
@@ -85,10 +86,34 @@ public final class VietEngine {
         int tone = 0;
         int standaloneW = -1;
         boolean literal = false;
+        int toneAt = -1, circAt = -1, dAt = -1, hornAt = -1;
+        boolean sure = false, zapped = false, frozen = false;
+        int litAt = -1, keep = -1;
 
         void add(char c, boolean up) {
             l.add(c);
             u.add(up);
+        }
+
+        void undo(char c, boolean up) {
+            add(c, up);
+            literal = true;
+            litAt = size();
+        }
+
+        St copy() {
+            St o = new St();
+            o.l.addAll(l);
+            o.u.addAll(u);
+            o.tone = tone;
+            o.standaloneW = standaloneW;
+            o.toneAt = toneAt;
+            o.circAt = circAt;
+            o.dAt = dAt;
+            o.hornAt = hornAt;
+            o.sure = sure;
+            o.zapped = zapped;
+            return o;
         }
 
         char get(int i) {
@@ -123,6 +148,84 @@ public final class VietEngine {
         return new int[]{i, j};
     }
 
+    private static boolean initialOk(String s) {
+        return s.length() <= 1 || INITIALS.contains(s) || s.charAt(0) == 'đ' || s.equals("dz");
+    }
+
+    private static boolean stop(String fin) {
+        return fin.equals("c") || fin.equals("ch") || fin.equals("k") || fin.equals("p") || fin.equals("t");
+    }
+
+    private static boolean valid(String s) {
+        int[] cl = cluster(s);
+        return cl != null && INITIALS.contains(s.substring(0, cl[0])) && FINALS.contains(s.substring(cl[1]))
+                && CLUSTERS.contains(s.substring(cl[0], cl[1]));
+    }
+
+    private static int tonePosIn(String s, boolean modernTone) {
+        int[] cl = cluster(s);
+        return cl[0] + tonePos(s.substring(cl[0], cl[1]), cl[1] < s.length(), modernTone);
+    }
+
+    private static boolean open(St st, char c) {
+        String s = st.str();
+        int[] cl = cluster(s);
+        if (cl == null) return c == 'd' || initialOk(s);
+        String fin = s.substring(cl[1]);
+        return initialOk(s.substring(0, cl[0])) && FINALS.contains(fin) && !((c == 'f' || c == 'r' || c == 'x') && stop(fin));
+    }
+
+    private static boolean settled(St st) {
+        String s = st.str();
+        if (!st.sure || !valid(s)) return false;
+        int[] cl = cluster(s);
+        if (cl[1] == s.length()) return false;
+        String vow = s.substring(cl[0], cl[1]);
+        return s.charAt(0) == 'đ' || vow.contains("ươ") || (st.tone != 0 && !strip(vow).equals(vow));
+    }
+
+    private static boolean repeats(St st, char c, boolean up, int k) {
+        int t = "sfrxj".indexOf(c) + 1;
+        if (t > 0) return st.tone == t && st.toneAt < k - 1;
+        if (c == 'd') return st.size() > 0 && st.get(0) == 'đ' && st.dAt < k - 1;
+        if (c == 'w') {
+            if (st.hornAt < 0 || st.hornAt >= k - 1) return false;
+            St o = st.copy();
+            hornKey(o, c, up, true, false);
+            return o.literal;
+        }
+        int i = findFamily(st, c);
+        return i >= 0 && st.get(i) == circ(c) && st.circAt < k - 1;
+    }
+
+    private static boolean telexKey(St st, char c, boolean up, String raw, int k) {
+        int t = "sfrxj".indexOf(c) + 1;
+        char prev = k > 0 ? Character.toLowerCase(raw.charAt(k - 1)) : 0;
+        boolean done;
+        if (t > 0) {
+            done = toneKey(st, t, c, up);
+            if (done) st.toneAt = k;
+        } else if (c == 'd') {
+            done = dKey(st, c, up);
+            if (done) st.dAt = k;
+            if (done && prev == 'd') st.sure = true;
+        } else if (c == 'w') {
+            done = hornKey(st, c, up, true, false);
+            if (done) st.hornAt = k;
+            if (done && "aou".indexOf(prev) >= 0) st.sure = true;
+        } else {
+            done = circKey(st, c, c, up);
+            if (done) st.circAt = k;
+            if (done && prev == c) st.sure = true;
+        }
+        return done;
+    }
+
+    private static void freeze(St st, String before, boolean modernTone) {
+        st.frozen = true;
+        st.keep = st.tone == 0 ? -1 : tonePosIn(before, modernTone);
+    }
+
     private static boolean hasVowel(St st) {
         for (char c : st.l) if (isVowel(c)) return true;
         return false;
@@ -141,8 +244,7 @@ public final class VietEngine {
         if (!hasVowel(st)) return false;
         if (st.tone == t) {
             st.tone = 0;
-            st.add(lit, up);
-            st.literal = true;
+            st.undo(lit, up);
         } else {
             st.tone = t;
         }
@@ -157,8 +259,7 @@ public final class VietEngine {
             st.set(idx, circ(fam));
         } else if (v == circ(fam)) {
             st.set(idx, fam);
-            st.add(lit, up);
-            st.literal = true;
+            st.undo(lit, up);
         } else {
             st.set(idx, circ(fam));
         }
@@ -172,6 +273,7 @@ public final class VietEngine {
             st.set(st.standaloneW, lit);
             st.standaloneW = -1;
             st.literal = true;
+            st.litAt = st.size();
             return true;
         }
         int[] cl = cluster(s);
@@ -183,8 +285,7 @@ public final class VietEngine {
                     if (a == 'ư' && b == 'ơ') {
                         st.set(i, 'u');
                         st.set(i + 1, 'o');
-                        st.add(lit, up);
-            st.literal = true;
+                        st.undo(lit, up);
                     } else {
                         st.set(i, 'ư');
                         st.set(i + 1, 'ơ');
@@ -231,18 +332,15 @@ public final class VietEngine {
                         return true;
                     case 'ă':
                         st.set(idx, 'a');
-                        st.add(lit, up);
-            st.literal = true;
+                        st.undo(lit, up);
                         return true;
                     case 'ơ':
                         st.set(idx, 'o');
-                        st.add(lit, up);
-            st.literal = true;
+                        st.undo(lit, up);
                         return true;
                     case 'ư':
                         st.set(idx, 'u');
-                        st.add(lit, up);
-            st.literal = true;
+                        st.undo(lit, up);
                         return true;
                     default:
                         break;
@@ -264,8 +362,7 @@ public final class VietEngine {
         char v = st.get(idx);
         if (v == 'ă') {
             st.set(idx, 'a');
-            st.add(lit, up);
-            st.literal = true;
+            st.undo(lit, up);
         } else {
             st.set(idx, 'ă');
         }
@@ -281,8 +378,7 @@ public final class VietEngine {
         }
         if (f == 'đ') {
             st.set(0, 'd');
-            st.add(lit, up);
-            st.literal = true;
+            st.undo(lit, up);
             return true;
         }
         int n = st.size() - 1;
@@ -295,8 +391,7 @@ public final class VietEngine {
             }
             if (st.get(n) == 'đ') {
                 st.set(n, 'd');
-                st.add(lit, up);
-                st.literal = true;
+                st.undo(lit, up);
                 return true;
             }
         }
@@ -344,13 +439,14 @@ public final class VietEngine {
 
     public static String process(String raw, int mode, boolean modernTone, boolean strict) {
         if (mode == OFF || raw.isEmpty()) return raw;
+        if (mode == TELEX && raw.regionMatches(true, 0, "www", 0, 3)) return raw;
         St st = new St();
         for (int k = 0; k < raw.length(); k++) {
             char ch = raw.charAt(k);
             char c = Character.toLowerCase(ch);
             boolean up = Character.isUpperCase(ch);
             if (!Character.isLetterOrDigit(c)) return raw;
-            if (st.literal) {
+            if (st.literal || st.frozen) {
                 st.add(c, up);
                 continue;
             }
@@ -358,19 +454,34 @@ public final class VietEngine {
             if (dt != null) {
                 st.add((char) dt[0], up);
                 st.tone = dt[1];
+                st.toneAt = st.circAt = st.hornAt = k;
+                st.sure = true;
                 continue;
             }
             if (mode == TELEX) {
-                int t = "sfrxj".indexOf(c) + 1;
-                if (t > 0 && toneKey(st, t, c, up)) continue;
-                if (c == 'z' && st.tone != 0) {
+                if (c != base(c)) {
+                    st.sure = true;
+                    st.circAt = st.dAt = st.hornAt = k;
+                }
+                boolean ready = settled(st);
+                String before = st.str();
+                if (KEYS.indexOf(c) >= 0) {
+                    if (repeats(st, c, up, k)) {
+                        if (strict || !ready) return raw;
+                        freeze(st, before, modernTone);
+                        st.add(c, up);
+                        continue;
+                    }
+                    if (open(st, c) && telexKey(st, c, up, raw, k)) continue;
+                }
+                if (c == 'z' && st.tone != 0 && open(st, c)) {
+                    if (st.tone >= 2 && st.tone <= 4 && !open(st, 'f')) return raw;
                     st.tone = 0;
+                    st.zapped = true;
                     continue;
                 }
-                if (c == 'd' && dKey(st, c, up)) continue;
-                if ((c == 'a' || c == 'e' || c == 'o') && circKey(st, c, c, up)) continue;
-                if (c == 'w' && hornKey(st, c, up, true, false)) continue;
                 st.add(c, up);
+                if (ready && !valid(st.str())) freeze(st, before, modernTone);
             } else {
                 if (c >= '1' && c <= '5' && toneKey(st, c - '0', c, up)) continue;
                 if (c == '0' && st.tone != 0) {
@@ -399,7 +510,12 @@ public final class VietEngine {
             if (ini.equals("h") || ini.equals("th") || ini.equals("kh")) st.set(z - 2, 'u');
         }
         String s = st.str();
-        if (st.literal) return render(st, -1);
+        if (st.frozen) return strict ? raw : render(st, st.keep);
+        if (st.literal) {
+            if (st.tone == 0) return render(st, -1);
+            String head = s.substring(0, st.litAt - 1);
+            return strict || st.size() > st.litAt || !valid(head) ? raw : render(st, tonePosIn(head, modernTone));
+        }
         int[] cl = cluster(s);
         if (cl == null) {
             if (st.tone != 0) return strict ? raw : keepPrev(raw, mode, modernTone);
@@ -408,7 +524,8 @@ public final class VietEngine {
         String init = s.substring(0, cl[0]);
         String vow = s.substring(cl[0], cl[1]);
         String fin = s.substring(cl[1]);
-        if (!INITIALS.contains(init) || !FINALS.contains(fin) || !CLUSTERS.contains(vow)) return strict ? raw : keepPrev(raw, mode, modernTone);
+        if (!INITIALS.contains(init) || !FINALS.contains(fin) || !CLUSTERS.contains(vow)) return strict || st.zapped ? raw : keepPrev(raw, mode, modernTone);
+        if (strict && st.tone >= 2 && st.tone <= 4 && stop(fin)) return raw;
         if (st.tone == 0) return render(st, -1);
         return render(st, cl[0] + tonePos(vow, !fin.isEmpty(), modernTone));
     }

@@ -11,6 +11,14 @@ public class T {
         }
     }
 
+    static void s(String raw, String want) {
+        String got = VietEngine.process(raw, VietEngine.TELEX, false, true);
+        if (!got.equals(want)) {
+            fail++;
+            System.out.println("FAIL strict " + raw + " -> " + got + " (want " + want + ")");
+        }
+    }
+
     public static void main(String[] a) {
         int T = VietEngine.TELEX, V = VietEngine.VNI;
         t("vieetj", T, false, "việt");
@@ -18,7 +26,9 @@ public class T {
         t("nguowif", T, false, "người");
         t("vndd", T, false, "vnđ");
         t("Ddawks", T, false, "Đắk");
-        t("www", T, false, "ww");
+        t("www", T, false, "www");
+        t("wwww", T, false, "wwww");
+        t("ww", T, false, "w");
         t("aww", T, false, "aw");
         t("Vieetj", T, false, "Việt");
         t("VIEETJ", T, false, "VIỆT");
@@ -83,6 +93,73 @@ public class T {
         t("Việ" + "t", T, false, "Việt");
         t("hòa" + "n", T, false, "hoàn");
         t("đườn" + "g", T, false, "đường");
+        t("lazada", T, false, "lazada");
+        s("lazada", "lazada");
+        t("Lazada", T, false, "Lazada");
+        s("Lazada", "Lazada");
+        t("canada", T, false, "canada");
+        s("canada", "canada");
+        t("banana", T, false, "banana");
+        s("banana", "banana");
+        t("panama", T, false, "panama");
+        s("panama", "panama");
+        t("delete", T, false, "delete");
+        s("delete", "delete");
+        t("deleted", T, false, "deleted");
+        s("deleted", "deleted");
+        t("dedicated", T, false, "dedicated");
+        s("dedicated", "dedicated");
+        t("element", T, false, "element");
+        s("element", "element");
+        t("release", T, false, "release");
+        s("release", "release");
+        t("order", T, false, "order");
+        t("cases", T, false, "cases");
+        t("between", T, false, "between");
+        t("uses", T, false, "uses");
+        t("results", T, false, "results");
+        t("jesus", T, false, "jesus");
+        t("believe", T, false, "believe");
+        t("cheese", T, false, "cheese");
+        t("former", T, false, "former");
+        t("needed", T, false, "needed");
+        t("remember", T, false, "remember");
+        t("tests", T, false, "tests");
+        t("aaa", T, false, "aa");
+        t("canaa", T, false, "cana");
+        t("dataj", T, false, "dật");
+        t("cana", T, false, "cân");
+        t("tieng", T, false, "tieng");
+        t("tienges", T, false, "tiếng");
+        t("dand", T, false, "đan");
+        t("dangd", T, false, "đang");
+        t("dadd", T, false, "dad");
+        for (String w : ("class glass press dress cross stress free speed street screen school blood floor show brown draw start story "
+                + "sport smart staff matrix factor doctor basis crisis awkward downward arizona lorenzo quartz exceed esteem foresee monsoon").split(" ")) {
+            t(w, T, false, w);
+            s(w, w);
+        }
+        t("tieengse", T, false, "tiếnge");
+        t("tieengsm", T, false, "tiếngm");
+        t("tieengsmas", T, false, "tiếngmas");
+        t("tieesngs", T, false, "tiếngs");
+        t("ddangd", T, false, "đangd");
+        t("ddieemrd", T, false, "điểmd");
+        t("truowngw", T, false, "trươngw");
+        t("cuarw", T, false, "cửa");
+        t("cuarww", T, false, "củaw");
+        t("hoiro", T, false, "hổi");
+        t("hoiroo", T, false, "hỏio");
+        t("tieengss", T, false, "tiêngs");
+        t("boook", T, false, "book");
+        t("tesst", T, false, "test");
+        s("tesst", "test");
+        s("cuarww", "cuarww");
+        s("part", "part");
+        s("tieengsm", "tieengsm");
+        t("cacf", T, false, "cacf");
+        t("tietr", T, false, "tietr");
+        t("a166", V, false, "á6");
         System.out.println(fail == 0 ? "ALL OK" : fail + " failures");
         System.exit(fail == 0 ? 0 : 1);
     }
