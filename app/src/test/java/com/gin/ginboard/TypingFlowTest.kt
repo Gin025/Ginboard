@@ -117,7 +117,7 @@ class TypingFlowTest {
             assertEquals("xong. ", run("xong  ", underline, 1, 4, more = on))
         }
         val secret = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        assertEquals("ko  a", run("ko  a", false, 1, 4, type = secret, more = arrayOf("shortcut" to true, "shortcuts" to "ko=không", "dblSpace" to true)))
+        assertEquals("ko  a", run("ko  a", false, 1, 4, type = secret, more = arrayOf<Pair<String, Any>>("shortcut" to true, "shortcuts" to "ko=không", "dblSpace" to true)))
     }
 
     @Test

@@ -23,6 +23,8 @@ class SettingsActivity : AppCompatActivity() {
 
     private val refreshers = mutableListOf<() -> Unit>()
     private var page: Group? = null
+    private var pageAt = -1
+    private var goTo = -1
     private var searching = false
     private var query = ""
     private lateinit var body: LinearLayout
@@ -59,6 +61,10 @@ class SettingsActivity : AppCompatActivity() {
         body.setPadding(dp(14), dp(8), dp(14), dp(28))
         scroll = ScrollView(this)
         scroll.addView(body)
+        body.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            if (goTo >= 0) scroll.scrollTo(0, goTo)
+            goTo = -1
+        }
         root.addView(scroll, lp(MATCH, 0, 1f))
         setContentView(root)
         systemBars(pal)
@@ -70,28 +76,24 @@ class SettingsActivity : AppCompatActivity() {
         showHome()
         val at = savedInstanceState?.getInt("page", -1) ?: -1
         groups().getOrNull(at)?.let {
-            showGroup(it)
-            scrollBack(savedInstanceState?.getInt("scroll") ?: 0)
+            showGroup(it, at)
+            goTo = savedInstanceState?.getInt("scroll") ?: 0
         }
         if (savedInstanceState == null) handleMicIntent(intent)
     }
 
     override fun onSaveInstanceState(out: Bundle) {
         super.onSaveInstanceState(out)
-        out.putInt("page", page?.let { g -> groups().indexOfFirst { it.title == g.title } } ?: -1)
+        out.putInt("page", pageAt)
         out.putInt("scroll", scroll.scrollY)
-    }
-
-    private fun scrollBack(y: Int) {
-        scroll.post { scroll.scrollTo(0, y) }
     }
 
     private fun changed(key: String) {
         val g = page ?: return
         if (key !in opens) return
         val y = scroll.scrollY
-        showGroup(g)
-        scrollBack(y)
+        showGroup(g, pageAt)
+        goTo = y
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -208,6 +210,7 @@ class SettingsActivity : AppCompatActivity() {
     private fun showHome() {
         refreshers.clear()
         page = null
+        pageAt = -1
         searching = false
         query = ""
         body.removeAllViews()
@@ -223,14 +226,16 @@ class SettingsActivity : AppCompatActivity() {
             r.addView(IconView(this, g.icon, accent, 22f), lp(dp(30), dp(30)))
             r.addView(tv(g.title, 17f, text).apply { setPadding(dp(14), 0, 0, 0) }, lp(0, WRAP, 1f))
             r.addView(tv("›", 22f, sub))
-            r.setOnClickListener { showGroup(g) }
+            r.setOnClickListener { showGroup(g, i) }
             c.addView(r, lp(MATCH, WRAP))
         }
     }
 
-    private fun showGroup(g: Group) {
+    private fun showGroup(g: Group, at: Int) {
         refreshers.clear()
         page = g
+        pageAt = at
+        goTo = 0
         searching = false
         body.removeAllViews()
         val head = LinearLayout(this)
@@ -248,12 +253,12 @@ class SettingsActivity : AppCompatActivity() {
             val c = if (part.title.isEmpty()) card() else section(part.title)
             items.forEach { it.build(c) }
         }
-        scrollBack(0)
     }
 
     private fun showSearch(q: String) {
         refreshers.clear()
         page = null
+        pageAt = -1
         searching = true
         query = q
         val holder = homeSearchHolder
